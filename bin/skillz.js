@@ -1,190 +1,242 @@
 #!/usr/bin/env node
-import * as p from '@clack/prompts';
-import { homedir } from 'os';
-import { REPOS, fetchSkills } from './lib/skills.js';
-import { assertGh, installSkill } from './lib/install.js';
-import { detectStructure, scaffold } from './lib/detect.js';
-import { appendAgentsMd } from './lib/agents-md.js';
-import { PACKAGES, checkAvailability, resolvePackageSkills } from './lib/packages.js';
+// Install the base factory into the project in the current directory.
 
-async function main() {
-  p.intro('@jaka-k/skillz');
+import * as p from "@clack/prompts";
+import pc from "picocolors";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import { banner } from "../src/banner.js";
+import { STACKS, detectStack } from "../src/detect.js";
+import { classify, installHooks, ignorePaths, loadState, saveState, writeFiles } from "../src/install.js";
+import { hookSettings, listSkills, planFiles } from "../src/template.js";
 
-  assertGh();
+const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
 
-  // ── Step 1: scope ────────────────────────────────────────────────────────
-  const scope = await p.select({
-    message: 'Where do you want to install skills?',
-    options: [
-      { value: 'local',  label: 'Local',  hint: 'current project — .agents/ and AGENTS.md' },
-      { value: 'global', label: 'Global', hint: 'available across all projects' },
-    ],
-  });
-  if (p.isCancel(scope)) { p.cancel(); process.exit(0); }
+const HELP = `
+Usage: npx jaka-k/skillz [options]
 
-  const ghScope = scope === 'local' ? 'project' : 'user';
+Run it in the root of a project. It detects the stack and installs the base
+factory into .claude/: skills, language rules and the lint hook.
 
-  let targetDir;
+Options
+  -y, --yes        accept the detected stack and defaults, no questions
+      --dry-run    show what would change, write nothing
+      --personal   keep the install out of git (settings.local.json, .gitignore)
+      --team       commit the install with the repo (default)
+      --dir <path> install into another directory
+      --no-claude  don't offer to start Claude afterwards
+  -h, --help       show this help
+`;
 
-  if (scope === 'local') {
-    targetDir = process.cwd();
-
-    const mode = await p.select({
-      message: 'How are you setting up?',
-      options: [
-        { value: 'scratch',  label: 'Starting from scratch', hint: 'creates .agents/ and AGENTS.md' },
-        { value: 'existing', label: 'Existing project',      hint: 'detects .claude/ and .agents/ structure' },
-      ],
-    });
-    if (p.isCancel(mode)) { p.cancel(); process.exit(0); }
-
-    if (mode === 'scratch') {
-      const { createdDir, createdMd } = scaffold(targetDir);
-      if (createdDir) p.log.success('Created .agents/');
-      else            p.log.warn('.agents/ already exists, skipping');
-      if (createdMd)  p.log.success('Created AGENTS.md');
-      else            p.log.warn('AGENTS.md already exists, skipping');
-    } else {
-      const { dirs, files } = detectStructure(targetDir);
-      if (dirs.length === 0 && files.length === 0) {
-        p.log.warn('Nothing detected — no .claude/, .agents/, AGENTS.md or CLAUDE.md found');
-      } else {
-        if (dirs.length)  p.log.info(`Directories: ${dirs.map(d => `${d}/`).join('  ')}`);
-        if (files.length) p.log.info(`Files:       ${files.join('  ')}`);
-      }
-    }
-  } else {
-    const target = await p.select({
-      message: 'Installation target',
-      options: [
-        { value: 'generic', label: 'Generic', hint: '~/.agents/ and ~/AGENTS.md' },
-        { value: 'vendor',  label: 'Vendor',  hint: '.claude/ and others — coming soon', disabled: true },
-      ],
-    });
-    if (p.isCancel(target)) { p.cancel(); process.exit(0); }
-
-    targetDir = homedir();
-    const { createdDir, createdMd } = scaffold(targetDir);
-    if (createdDir) p.log.success(`Created ${targetDir}/.agents/`);
-    else            p.log.info(`${targetDir}/.agents/ already exists`);
-    if (createdMd)  p.log.success(`Created ${targetDir}/AGENTS.md`);
-    else            p.log.info(`${targetDir}/AGENTS.md already exists`);
+function parseArgs(argv) {
+  const opts = { yes: false, dryRun: false, sharing: null, dir: process.cwd(), claude: true };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "-y" || a === "--yes") opts.yes = true;
+    else if (a === "--dry-run") opts.dryRun = true;
+    else if (a === "--personal") opts.sharing = "personal";
+    else if (a === "--team") opts.sharing = "team";
+    else if (a === "--no-claude") opts.claude = false;
+    else if (a === "--dir") opts.dir = path.resolve(argv[++i] ?? ".");
+    else if (a === "-h" || a === "--help") opts.help = true;
+    else throw new Error(`unknown option: ${a}`);
   }
-
-  // ── Step 2: fetch available skills ───────────────────────────────────────
-  const fetchSpinner = p.spinner();
-  fetchSpinner.start('Fetching available skills...');
-  let addyOptions, mattOptions;
-  try {
-    [addyOptions, mattOptions] = await Promise.all([
-      fetchSkills(REPOS.addy),
-      fetchSkills(REPOS.matt),
-    ]);
-    fetchSpinner.stop(`Fetched ${addyOptions.length + mattOptions.length} skills`);
-  } catch (err) {
-    fetchSpinner.stop('Failed to fetch skills');
-    p.cancel(err.message);
-    process.exit(1);
-  }
-
-  // ── Step 3: packages or manual ───────────────────────────────────────────
-  const selectionMode = await p.select({
-    message: 'How do you want to pick skills?',
-    options: [
-      { value: 'packages', label: 'Install a package',  hint: 'curated combos for common setups' },
-      { value: 'manual',   label: 'Manual selection',   hint: 'pick individual skills from both repos' },
-    ],
-  });
-  if (p.isCancel(selectionMode)) { p.cancel(); process.exit(0); }
-
-  let addyToInstall = [];
-  let mattToInstall = [];
-
-  if (selectionMode === 'packages') {
-    const packageOptions = PACKAGES.map(pkg => {
-      const { total, found, ok } = checkAvailability(pkg, addyOptions, mattOptions);
-      const status = ok ? '✓' : `⚠ ${found}/${total}`;
-      return {
-        value: pkg.value,
-        label: `${status}  ${pkg.label}`,
-        hint: pkg.description,
-      };
-    });
-
-    const selectedPackages = await p.multiselect({
-      message: 'Select packages to install',
-      options: packageOptions,
-      required: true,
-    });
-    if (p.isCancel(selectedPackages)) { p.cancel(); process.exit(0); }
-
-    const seen = new Set();
-    for (const pkgValue of selectedPackages) {
-      const pkg = PACKAGES.find(p => p.value === pkgValue);
-      const { addy, matt } = resolvePackageSkills(pkg, addyOptions, mattOptions);
-      for (const s of addy) {
-        if (!seen.has(s.value)) { addyToInstall.push(s); seen.add(s.value); }
-      }
-      for (const s of matt) {
-        if (!seen.has(s.value)) { mattToInstall.push(s); seen.add(s.value); }
-      }
-    }
-  } else {
-    const addySelected = await p.multiselect({
-      message: 'Addy Osmani — addyosmani/agent-skills',
-      options: addyOptions,
-      required: false,
-    });
-    if (p.isCancel(addySelected)) { p.cancel(); process.exit(0); }
-
-    const mattSelected = await p.multiselect({
-      message: 'Matt Pocock — mattpocock/skills',
-      options: mattOptions,
-      required: false,
-    });
-    if (p.isCancel(mattSelected)) { p.cancel(); process.exit(0); }
-
-    addyToInstall = addySelected.map(v => addyOptions.find(s => s.value === v));
-    mattToInstall = mattSelected.map(v => mattOptions.find(s => s.value === v));
-  }
-
-  const total = addyToInstall.length + mattToInstall.length;
-  if (total === 0) {
-    p.outro('No skills selected. Nothing to install.');
-    process.exit(0);
-  }
-
-  // ── Step 4: inject AGENTS.md ─────────────────────────────────────────────
-  const injectMd = await p.confirm({
-    message: 'Append skills block to AGENTS.md?',
-    initialValue: true,
-  });
-  if (p.isCancel(injectMd)) { p.cancel(); process.exit(0); }
-
-  // ── Step 5: install ──────────────────────────────────────────────────────
-  const installSpinner = p.spinner();
-
-  for (const skill of addyToInstall) {
-    installSpinner.start(`Installing ${skill.value}`);
-    const r1 = installSkill(REPOS.addy, skill.value, { scope: ghScope });
-    installSpinner.stop(r1 === 'already-installed' ? `Already installed ${skill.value}` : `Installed ${skill.value}`);
-  }
-
-  for (const skill of mattToInstall) {
-    installSpinner.start(`Installing ${skill.value}`);
-    const r2 = installSkill(REPOS.matt, skill.value, { scope: ghScope });
-    installSpinner.stop(r2 === 'already-installed' ? `Already installed ${skill.value}` : `Installed ${skill.value}`);
-  }
-
-  if (injectMd) {
-    appendAgentsMd(targetDir, addyToInstall, mattToInstall);
-    p.log.success('Appended skills block to AGENTS.md');
-  }
-
-  p.outro(`${total} skill${total === 1 ? '' : 's'} installed.`);
+  return opts;
 }
 
-main().catch(err => {
+const interactive = (opts) => !opts.yes && process.stdin.isTTY && process.stdout.isTTY;
+
+function bail(value) {
+  if (p.isCancel(value)) {
+    p.cancel("Nothing was installed.");
+    process.exit(0);
+  }
+  return value;
+}
+
+// Keep a spinner visible long enough to read when someone is watching.
+async function step(opts, start, run) {
+  const s = p.spinner();
+  s.start(start);
+  const began = Date.now();
+  const done = await run();
+  if (interactive(opts)) await sleep(Math.max(0, 350 - (Date.now() - began)));
+  s.stop(done);
+}
+
+const onPath = (bin) => spawnSync("which", [bin], { stdio: "ignore" }).status === 0;
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) return console.log(HELP);
+
+  const root = opts.dir;
+  const ask = interactive(opts);
+  console.log(banner(pkg.version));
+  p.intro(pc.inverse(" skillz ") + pc.dim(`  ${root}`));
+
+  // 1. Detect
+  let found;
+  await step(opts, "Scanning the project", async () => {
+    found = detectStack(root);
+    return found.stacks.size ? `Found ${found.stacks.size} stack${found.stacks.size > 1 ? "s" : ""}` : "No known stack found";
+  });
+
+  if (found.stacks.size) {
+    const lines = [...found.stacks].map(([id, why]) => {
+      const server = found.servers.get(id);
+      return `${pc.green("●")} ${STACKS[id].label.padEnd(11)} ${pc.dim(why)}${server ? pc.cyan(`  server: ${server}`) : ""}`;
+    });
+    p.note(lines.join("\n"), "Detected");
+  } else {
+    p.log.warn("No Next.js, React, TypeScript, Go, Python or Kotlin markers in this directory.");
+  }
+
+  // 2. Confirm stacks and servers
+  let stacks = new Set(found.stacks.keys());
+  let servers = new Set(found.servers.keys());
+  const state = loadState(root);
+
+  if (ask) {
+    stacks = new Set(
+      bail(
+        await p.multiselect({
+          message: "Which language rules should be installed?",
+          options: Object.entries(STACKS).map(([id, s]) => ({ value: id, label: s.label, hint: found.stacks.get(id) })),
+          initialValues: [...stacks],
+          required: false,
+        }),
+      ),
+    );
+    if (stacks.size) {
+      servers = new Set(
+        bail(
+          await p.multiselect({
+            message: "Which of these run a server? (adds the server sections of their rules)",
+            options: [...stacks].map((id) => ({ value: id, label: STACKS[id].label, hint: found.servers.get(id) })),
+            initialValues: [...servers].filter((id) => stacks.has(id)),
+            required: false,
+          }),
+        ),
+      );
+    }
+  }
+  servers = new Set([...servers].filter((id) => stacks.has(id)));
+
+  // 3. Team or personal
+  let sharing = opts.sharing ?? state.sharing ?? "team";
+  if (ask && !opts.sharing) {
+    sharing = bail(
+      await p.select({
+        message: "Who is this install for?",
+        initialValue: sharing,
+        options: [
+          { value: "team", label: "Team", hint: "committed with the repo, everyone gets it" },
+          { value: "personal", label: "Personal", hint: "git-ignored, just for you" },
+        ],
+      }),
+    );
+  }
+
+  // 4. Plan
+  const planned = classify(root, planFiles({ stacks, servers }), state);
+  const count = (status) => planned.filter((f) => f.status === status).length;
+  const modified = planned.filter((f) => f.status === "modified");
+
+  p.note(
+    [
+      `${pc.bold(listSkills().length)} skills  ${pc.dim("→ .claude/skills/")}`,
+      `${pc.bold(stacks.size)} rule files  ${pc.dim("→ .claude/rules/")}  ${pc.dim([...stacks].map((s) => STACKS[s].label).join(", "))}`,
+      `${pc.bold(1)} lint hook  ${pc.dim(`→ .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
+      "",
+      `${pc.green(`${count("new")} new`)}  ${pc.cyan(`${count("update")} updated`)}  ${pc.dim(`${count("unchanged")} unchanged`)}  ${modified.length ? pc.yellow(`${modified.length} changed locally`) : ""}`,
+    ].join("\n"),
+    opts.dryRun ? "Plan (dry run)" : "Plan",
+  );
+
+  let overwrite = new Set();
+  if (modified.length) {
+    if (ask) {
+      overwrite = new Set(
+        bail(
+          await p.multiselect({
+            message: "These files were changed after skillz wrote them. Overwrite which?",
+            options: modified.map((f) => ({ value: f.target, label: f.target })),
+            initialValues: [],
+            required: false,
+          }),
+        ),
+      );
+    } else {
+      p.log.warn(`Keeping ${modified.length} locally changed file${modified.length > 1 ? "s" : ""}:\n${modified.map((f) => "  " + f.target).join("\n")}`);
+    }
+  }
+
+  if (opts.dryRun) {
+    const lines = planned.filter((f) => f.status !== "unchanged").map((f) => `${f.status.padEnd(9)} ${f.target}`);
+    p.log.message(lines.join("\n") || "Nothing to change.");
+    p.outro("Dry run, nothing written.");
+    return;
+  }
+
+  // 5. Install
+  const toWrite = planned.filter((f) => f.status === "new" || f.status === "update" || overwrite.has(f.target));
+  const kept = planned.filter((f) => f.status !== "modified" || overwrite.has(f.target));
+
+  await step(opts, "Installing skills", async () => {
+    writeFiles(root, toWrite.filter((f) => f.kind === "skill"));
+    return `Skills ready ${pc.dim(listSkills().join(", "))}`;
+  });
+
+  if (stacks.size) {
+    await step(opts, "Installing language rules", async () => {
+      writeFiles(root, toWrite.filter((f) => f.kind === "rule"));
+      return `Rules ready ${pc.dim([...stacks].map((s) => STACKS[s].rule).join(", "))}`;
+    });
+  }
+
+  let hookResult;
+  await step(opts, "Wiring the lint hook", async () => {
+    writeFiles(root, toWrite.filter((f) => f.kind === "hook"));
+    hookResult = installHooks(root, hookSettings(), { sharing });
+    if (hookResult.error) return pc.yellow(`Lint hook copied, settings left alone: ${hookResult.error}`);
+    return hookResult.added ? `Lint hook added to ${path.relative(root, hookResult.file)}` : "Lint hook already wired";
+  });
+
+  if (sharing === "personal") {
+    await step(opts, "Keeping it out of git", async () => {
+      const added = ignorePaths(root, planned);
+      return added ? `Added ${added} entries to .gitignore` : ".gitignore already covers it";
+    });
+  }
+
+  saveState(root, { files: kept, stacks, servers, sharing, version: pkg.version });
+
+  // 6. Goals
+  const goals = path.join(root, ".claude", "skills", "project-goals", "GOALS.md");
+  const needsGoals = !existsSync(goals) || !readFileSync(goals, "utf8").trim();
+  const canStart = ask && opts.claude && needsGoals && onPath("claude");
+
+  p.note(
+    needsGoals
+      ? `Set the project goals: run ${pc.cyan('claude "/project-goals"')}\nThen start work with ${pc.cyan("/orchestrator")}.`
+      : `Start work with ${pc.cyan("/orchestrator")}, ${pc.cyan("/ddd-orchestrator")} or ${pc.cyan("/debug-orchestrator")}.`,
+    "Next",
+  );
+
+  if (canStart) {
+    const start = bail(await p.confirm({ message: "Start Claude now to set the project goals?", initialValue: true }));
+    p.outro(pc.green("Factory installed."));
+    if (start) spawnSync("claude", ["/project-goals"], { cwd: root, stdio: "inherit" });
+    return;
+  }
+  p.outro(pc.green("Factory installed."));
+}
+
+main().catch((err) => {
   p.cancel(err.message);
   process.exit(1);
 });

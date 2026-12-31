@@ -1,18 +1,24 @@
 {
   "name": "@jaka-k/skillz",
-  "version": "1.0.0",
-  "description": "Interactive CLI to install curated Claude Code agent skills",
+  "version": "2.0.0",
+  "description": "Install the base software factory (skills, language rules, lint hook) into any project for Claude Code",
   "type": "module",
   "bin": {
     "skillz": "./bin/skillz.js"
   },
   "files": [
-    "bin"
+    "bin",
+    "src",
+    "base-factory"
   ],
+  "scripts": {
+    "test": "node --test"
+  },
   "engines": {
-    "node": ">=18"
+    "node": ">=20"
   },
   "dependencies": {
-    "@clack/prompts": "^0.9.0"
+    "@clack/prompts": "^1.9.1",
+    "picocolors": "^1.1.1"
   }
 }

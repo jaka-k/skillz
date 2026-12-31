@@ -1,0 +1,49 @@
+# Notes
+
+Things to build later. Not loaded by any skill.
+
+## End goal
+
+- A JS script, run with `npx jaka-k/skillz`, installs this base factory into a project.
+- The project goals skill is filled in on the spot during install. Everything else in the base is general; the goals are specific to the project.
+- Decided 2026-12-31: Claude asks the goal questions, not the install script. Claude can read the repo first and propose goals. `project-goals` already says: if `GOALS.md` is missing or empty, fill it with the user before any other work.
+- The install script ends by starting Claude with `/project-goals`, so the goals are filled in on the spot. The empty-file rule is the backup.
+
+## Eval the principles and goals
+
+- From Lauren Tan's post (2026-12-28): once principles and goals are fleshed out, eval them, and models become capable of deciding on your behalf.
+- An eval checks that `design-principles` and `project-goals` lead the model to the decisions the user would make. This is what tells the user when fewer checkpoints are safe.
+
+## Show me your work (parked)
+
+- Lauren Tan's `show-me-your-work`: an append-only decision log (what, why, evidence, result), audited against the transcript and reviewed by another model before handing back.
+- Useful once the factory runs long or unattended. Parked because her 2026-12-28 post moves away from procedural skills; revisit if full-auto runs need a trail the user can review.
+
+## Language and framework layer
+
+- Stubs exist: `rules/<language>.md` (path-scoped rules, loaded when Claude reads or edits a matching file) and `hooks/lint.mjs` with `hooks/settings.json` (the installer copies them into the project's `.claude/`).
+- Each rule file: "Enforced by" (lint and tools) first, "Judgment" (what no tool can check) last.
+- To fill: the rules themselves; dependency-cruiser for TypeScript; a pre-commit backstop for all languages (Matt Pocock's `setup-pre-commit`); duplicate and dead-code checks (for example `jscpd`, `knip`).
+
+## Debug orchestrator: parked lines
+
+Proposed on 2026-12-31 and left out to keep the skill short. Not yet agreed:
+
+- **Grounded in reality:** confirm the bug happens in the real system, through logs, observability or a real request.
+- **Green tests are counter-evidence:** if passing tests cover the broken path, explain why before trusting the diagnosis.
+- **Read the whole method:** when a claim rests on library or framework code, read the full method body, not a search snippet. Sibling methods are different methods.
+- **Look for the same cause elsewhere** in the code you touch.
+- Also considered: check the history (when did it start, git bisect), attack the premise after two failed fixes, the breakpoint walkthrough from `../VALIDATION.md`.
+
+## Global CLAUDE.md vs the skills
+
+- The failing-test rules in `~/.claude/CLAUDE.md` overlap with `debug-orchestrator` and `tdd-contract-first`. Published skills can't rely on the global file. Decide: keep the rules in both places, or remove them from the global file and let the skills own them.
+
+## Security advisories (possible later skill)
+
+- From Mitchell Hashimoto: when a security advisory comes in, judge its severity, decide whether it needs a CVE, and test on a variety of systems. A different flow from debugging. It could also become a third technique under "Hunting problems".
+
+## Recognising signed-off domain code
+
+- `ddd-orchestrator` says signed-off domain code changes only with the user's sign-off. An agent can only follow that if it can tell which code is domain code.
+- With no separate artifact, this needs a structural convention, such as a `domain/` folder per bounded context. Decide it together with the reference repos and the structure rule.
