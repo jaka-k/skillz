@@ -7,7 +7,7 @@
 ╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚══════╝
 ```
 
-> [(Skillz) top rank, point blank, we vital](https://www.youtube.com/results?search_query=gang+starr+skills)
+> [(Skillz) top rank, point blank, we vital](https://www.youtube.com/watch?v=8KgtGs1ny0k)
 
 skillz installs a small software factory for Claude Code into any project. One command in the project root detects the stack and sets up the skills, the language rules and a lint hook.
 
