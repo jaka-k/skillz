@@ -92,7 +92,7 @@ export function ignorePaths(root, files) {
   return missing.length;
 }
 
-export function saveState(root, { files, stacks, servers, sharing, version }) {
+export function saveState(root, { files, stacks, servers, sharing, version, pending = [] }) {
   const state = loadState(root);
   for (const file of files) state.files[file.target] = sha(file.content);
   Object.assign(state, {
@@ -100,6 +100,7 @@ export function saveState(root, { files, stacks, servers, sharing, version }) {
     sharing,
     stacks: [...stacks],
     servers: [...servers],
+    pending: [...new Set([...(state.pending ?? []), ...pending])],
     installedAt: new Date().toISOString(),
   });
   const full = path.join(root, STATE_FILE);

@@ -71,3 +71,17 @@ Done in this round: promise, condition and type-import rules; setup-validation n
 - **knip** for unused files, exports and dependencies (already in the list above); it matters more with agents writing code.
 - **Prettier preferences.** The hook formats with Prettier's defaults when the project has no config. Ask the user once during setup (trailing commas, quotes, width) and write `.prettierrc.json`, since defaults like trailing commas are often not what the user wants.
 
+## Setup that can't be forgotten (built 2027-01-01)
+
+- `npx jaka-k/skillz doctor` and a SessionStart hook (`.claude/hooks/doctor.mjs --hook`) report what the install still needs: GOALS.md, PROOF.md, tsconfig `extends`, the ESLint import, `lint`/`typecheck` scripts, a team install that is git-ignored, and `setup-validation` while it is in `pending` in `.claude/skillz.json`. Why: in the first real install the brief told the agent to run setup-validation, the agent did the goals first and the tsconfig step was forgotten for hours.
+- `--with-setup-validation` does the mechanical wiring in the installer (tsconfig `extends`, ESLint import and spread, missing scripts). It never rewrites a tsconfig with comments and leaves unknown ESLint config shapes to the agent. Judgment stays in the skill: differing duplicates, the baseline, proving each rule bites.
+- Next: a Kotlin/Go/Python version of the doctor checks once those stacks ship configs; doctor in CI (`npx jaka-k/skillz doctor` as a job).
+
+## Commit skill (to build)
+
+- A `commit` skill: how commits are made in my projects. Small commits, one concern each; conventional prefixes (`feat`, `fix`, `build`, `chore`, `docs`, `refactor`, `test`); a subject that says what changed and a body that says why; commits grouped by concern, not by file.
+- Before committing: check what is staged (files staged earlier by a `git mv` slip into the next commit), run lint, typecheck and tests, and make sure each commit builds on its own.
+- Never commit secrets, local settings (`settings.local.json`) or files the project keeps out of git on purpose; never push or open a PR without the user asking.
+- Unpushed history may be rewritten to fix a commit (wrong file in the wrong commit); pushed history is never rewritten.
+- The `unslop` skill applies to commit messages.
+

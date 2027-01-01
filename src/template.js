@@ -68,12 +68,14 @@ export function planFiles({ stacks, servers, baseDir = BASE_DIR }) {
     }
   }
 
-  files.push({
-    kind: "hook",
-    group: "lint",
-    target: path.join(".claude", "hooks", "lint.mjs"),
-    content: readFileSync(path.join(baseDir, "hooks", "lint.mjs"), "utf8"),
-  });
+  for (const hook of ["lint", "doctor"]) {
+    files.push({
+      kind: "hook",
+      group: hook,
+      target: path.join(".claude", "hooks", `${hook}.mjs`),
+      content: readFileSync(path.join(baseDir, "hooks", `${hook}.mjs`), "utf8"),
+    });
+  }
 
   return files;
 }
