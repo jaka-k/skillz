@@ -27,7 +27,8 @@ Dev dependencies: `typescript`, `eslint`, `typescript-eslint`, `prettier`, `depe
 - **Plugin clash:** the skillz config registers the `@typescript-eslint` plugin. If the project loads it from the same `typescript-eslint` package, there is no clash. If it loads `@typescript-eslint/eslint-plugin` directly at another version, ESLint fails with "Cannot redefine plugin". Align both on the `typescript-eslint` package.
 - **`no-restricted-syntax` does not merge.** The last config that sets it replaces every earlier selector for the files it matches. If the project already uses `no-restricted-syntax`, combine its selectors with the two skillz ones in one entry, in the project config, scoped to `**/*.ts`. Tell the user, because this is the one skillz rule the project then carries itself.
 - Typed linting (`projectService`) needs every linted `.ts` file to be in a tsconfig. Config files at the root (`eslint.config.mjs`, `*.config.ts`) often are not. Add them to the project's ignores, or to `allowDefaultProject` if they must be linted.
-- Duplicates to look for: `no-explicit-any`, `consistent-type-assertions` and `switch-exhaustiveness-check` already set in the project config.
+- Duplicates to look for: `no-explicit-any`, `consistent-type-assertions`, `switch-exhaustiveness-check`, `no-floating-promises`, `no-misused-promises`, `await-thenable`, `no-unnecessary-condition`, `prefer-nullish-coalescing` and `consistent-type-imports` already set in the project config.
+- `no-floating-promises`, `no-misused-promises` and `no-unnecessary-condition` often flag existing code (async event handlers, defensive checks). Count the errors and take them to step 6, like `noUncheckedIndexedAccess`.
 - Next.js and React projects: keep `eslint-config-next` and `eslint-plugin-react-hooks` as they are, and spread skillz after them.
 
 ## Prettier
@@ -53,6 +54,12 @@ Break each rule once in a scratch `.ts` file, watch it fail, then delete the fil
 | `no-explicit-any` | `let x: any;` | ESLint error |
 | `consistent-type-assertions` | `const n = 1 as number;` | ESLint error |
 | `switch-exhaustiveness-check` | a `switch` over a union with one case missing | ESLint error |
+| `no-floating-promises` | `async function f() {} f();` | ESLint error |
+| `no-misused-promises` | `[1].forEach(async () => {});` | ESLint error |
+| `await-thenable` | `await 1;` inside an async function | ESLint error |
+| `no-unnecessary-condition` | `const s = "a"; if (s) {}` | ESLint error |
+| `prefer-nullish-coalescing` | `declare const v: string \| null; const w = v \|\| "x";` | ESLint error |
+| `consistent-type-imports` | `import { Foo } from "./foo";` used only as a type | ESLint error (auto-fixable) |
 | no `undefined` | `type T = { a?: string; b: number \| undefined };` | two ESLint errors |
 | `.tsx` props | `type P = { className?: string };` in a `.tsx` file | no error |
 | dependency-cruiser | an import from another package's subfolder | `lint:deps` error |
