@@ -86,6 +86,25 @@ module.exports = {
     //   from: { path: `^${R}/ui/` },
     //   to:   { path: `^${R}/billing/` },
     // },
+
+    // --- Hygiene (optional, off by default) -----------------------------------
+    // Turn these on once the project's entry points are known; list route
+    // files, scripts and configs in pathNot so they don't count as orphans.
+    //
+    // {
+    //   name: "no-orphans",
+    //   comment: "Files nobody imports are dead code.",
+    //   severity: "error",
+    //   from: { orphan: true, pathNot: ["^app/", "\\.d\\.ts$", "\\.(test|spec)\\.[jt]sx?$"] },
+    //   to: {},
+    // },
+    // {
+    //   name: "not-to-dev-dependency",
+    //   comment: "Production code may not import devDependencies.",
+    //   severity: "error",
+    //   from: { pathNot: "\\.(test|spec)\\.[jt]sx?$" },
+    //   to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
+    // },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

@@ -17,3 +17,4 @@ paths:
 - **State at the lowest owner:** put state in the lowest component that needs it, and lift it only when a sibling needs it too. When many components across the tree need the same state, use a global state library, not props passed down many levels or state at the root.
 - **Small components:** one component per file, with its hook, test and styles next to it.
 - **Parallel requests:** start independent requests together, not one after another.
+- **Literal class names (Tailwind):** write class names literally, never build them as strings like `bg-${color}`: Tailwind only finds complete class names. Variants become maps of full class strings.
