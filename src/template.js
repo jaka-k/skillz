@@ -54,6 +54,20 @@ export function planFiles({ stacks, servers, baseDir = BASE_DIR }) {
     });
   }
 
+  // Boilerplate tool configs per stack. The setup-validation skill wires them into the project's own configs.
+  for (const id of stacks) {
+    const dir = path.join(baseDir, "configs", id);
+    if (!existsSync(dir)) continue;
+    for (const file of listFiles(dir)) {
+      files.push({
+        kind: "config",
+        group: id,
+        target: path.join(".skillz", path.relative(dir, file)),
+        content: readFileSync(file, "utf8"),
+      });
+    }
+  }
+
   files.push({
     kind: "hook",
     group: "lint",

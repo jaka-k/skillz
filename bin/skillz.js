@@ -150,6 +150,9 @@ async function main() {
     [
       `${pc.bold(listSkills().length)} skills  ${pc.dim("→ .claude/skills/")}`,
       `${pc.bold(stacks.size)} rule files  ${pc.dim("→ .claude/rules/")}  ${pc.dim([...stacks].map((s) => STACKS[s].label).join(", "))}`,
+      ...(planned.some((f) => f.kind === "config")
+        ? [`${pc.bold(planned.filter((f) => f.kind === "config").length)} tool configs  ${pc.dim("→ .skillz/")}`]
+        : []),
       `${pc.bold(1)} lint hook  ${pc.dim(`→ .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
       "",
       `${pc.green(`${count("new")} new`)}  ${pc.cyan(`${count("update")} updated`)}  ${pc.dim(`${count("unchanged")} unchanged`)}  ${modified.length ? pc.yellow(`${modified.length} changed locally`) : ""}`,
@@ -198,6 +201,14 @@ async function main() {
     });
   }
 
+  const configs = toWrite.filter((f) => f.kind === "config");
+  if (configs.length) {
+    await step(opts, "Copying tool configs", async () => {
+      writeFiles(root, configs);
+      return `Configs ready in .skillz/ ${pc.dim("wire them in with /setup-validation")}`;
+    });
+  }
+
   let hookResult;
   await step(opts, "Wiring the lint hook", async () => {
     writeFiles(root, toWrite.filter((f) => f.kind === "hook"));
@@ -222,7 +233,7 @@ async function main() {
 
   p.note(
     needsGoals
-      ? `Set the project goals: run ${pc.cyan('claude "/project-goals"')}\nThen start work with ${pc.cyan("/orchestrator")}.`
+      ? `Set the project goals: run ${pc.cyan('claude "/project-goals"')}\n${configs.length ? `Wire the tool configs: ${pc.cyan("/setup-validation")}\n` : ""}Then start work with ${pc.cyan("/orchestrator")}.`
       : `Start work with ${pc.cyan("/orchestrator")}, ${pc.cyan("/ddd-orchestrator")} or ${pc.cyan("/debug-orchestrator")}.`,
     "Next",
   );

@@ -27,7 +27,9 @@ Run it in the root of a project. It writes to `.claude/`:
 
 - Three orchestrators (`/orchestrator`, `/ddd-orchestrator`, `/debug-orchestrator`) and the skills they call.
 - One rule file per detected stack: Next.js, React, TypeScript, Go, Python or Kotlin. A rule's server section is installed only when that stack runs a server.
-- The lint hook.
+- The lint hook. It formats and lints every file the agent edits.
+
+For stacks with boilerplate tool configs (TypeScript so far), it also copies them to `.skillz/`. Run `/setup-validation` in Claude to wire them into the project's own configs: the agent adds the `extends` lines, removes duplicate rules, and proves each check fails when it should.
 
 It then offers to start Claude with `/project-goals` to write the project's goals.
 

@@ -89,3 +89,13 @@ test("updates files skillz wrote, protects files someone changed, never plans GO
   writeFiles(root, files);
   assert.equal(readFileSync(goals, "utf8"), "my goals\n");
 });
+
+test("plans the configs of the chosen stacks into .skillz/, and nothing for stacks without configs", () => {
+  const files = planFiles({ stacks: new Set(["typescript", "go"]), servers: new Set() });
+  const configs = files.filter((f) => f.kind === "config").map((f) => f.target).sort();
+  assert.deepEqual(configs, [
+    path.join(".skillz", "dependency-cruiser.cjs"),
+    path.join(".skillz", "eslint.mjs"),
+    path.join(".skillz", "tsconfig.json"),
+  ]);
+});

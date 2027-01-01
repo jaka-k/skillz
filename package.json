@@ -1,6 +1,6 @@
 {
   "name": "@jaka-k/skillz",
-  "version": "2.0.0",
+  "version": "0.0.1",
   "description": "Install the base software factory (skills, language rules, lint hook) into any project for Claude Code",
   "type": "module",
   "bin": {
