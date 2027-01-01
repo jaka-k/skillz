@@ -33,7 +33,9 @@ For stacks with boilerplate tool configs (TypeScript so far), it also copies the
 
 It then offers to start Claude with `/project-goals` to write the project's goals.
 
-Running it again is safe. Files skillz wrote and nobody changed get updated. Files someone changed are listed, and you choose which to overwrite. `GOALS.md` is never touched.
+Inside a Claude session, run it as `! npx jaka-k/skillz`. It skips the prompts and ends with a brief for the agent, which then asks you for what is missing: the project goals, how to prove a change works in this repo (`prove-it`), and the tool config wiring.
+
+Running it again is safe. Files skillz wrote and nobody changed get updated. Files someone changed are listed, and you choose which to overwrite. `GOALS.md` and `PROOF.md` are never touched.
 
 | Option | Effect |
 |---|---|

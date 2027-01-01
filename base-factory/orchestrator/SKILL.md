@@ -31,6 +31,6 @@ Read `design-principles` and `project-goals` before deciding anything.
 
 ## Triggers
 
-- After building, run `review`.
+- After building, run `prove-it`, then `review`.
 - Prose goes through `unslop`.
 - When the user corrects the same mistake twice, run `correct`.

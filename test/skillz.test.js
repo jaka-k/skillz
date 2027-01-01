@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { detectStack } from "../src/detect.js";
 import { classify, mergeHooks, saveState, loadState, writeFiles } from "../src/install.js";
 import { planFiles, renderRule } from "../src/template.js";
+import { agentBrief } from "../src/brief.js";
 
 function project(files) {
   const root = mkdtempSync(path.join(tmpdir(), "skillz-"));
@@ -72,6 +73,7 @@ test("updates files skillz wrote, protects files someone changed, never plans GO
   const servers = new Set();
   const files = planFiles({ stacks, servers });
   assert.ok(!files.some((f) => f.target.endsWith("GOALS.md")));
+  assert.ok(!files.some((f) => f.target.endsWith("PROOF.md")));
 
   writeFiles(root, files);
   saveState(root, { files, stacks, servers, sharing: "team", version: "test" });
@@ -98,4 +100,19 @@ test("plans the configs of the chosen stacks into .skillz/, and nothing for stac
     path.join(".skillz", "eslint.mjs"),
     path.join(".skillz", "tsconfig.json"),
   ]);
+});
+
+test("the agent brief lists only the setup that is missing", () => {
+  const all = agentBrief({ needsGoals: true, needsProof: true, newConfigs: true });
+  assert.match(all, /^For the agent:/);
+  assert.match(all, /GOALS\.md is empty/);
+  assert.match(all, /PROOF\.md is empty/);
+  assert.match(all, /setup-validation\/SKILL\.md/);
+  assert.match(all, /Start with the goals/);
+
+  const proofOnly = agentBrief({ needsGoals: false, needsProof: true, newConfigs: false });
+  assert.doesNotMatch(proofOnly, /GOALS|setup-validation|Start with the goals/);
+  assert.match(proofOnly, /PROOF\.md is empty/);
+
+  assert.match(agentBrief({ needsGoals: false, needsProof: false, newConfigs: false }), /Everything is set up/);
 });

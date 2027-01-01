@@ -12,6 +12,7 @@ import { banner } from "../src/banner.js";
 import { STACKS, detectStack } from "../src/detect.js";
 import { classify, installHooks, ignorePaths, loadState, saveState, writeFiles } from "../src/install.js";
 import { hookSettings, listSkills, planFiles } from "../src/template.js";
+import { agentBrief } from "../src/brief.js";
 
 const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
 
@@ -226,14 +227,28 @@ async function main() {
 
   saveState(root, { files: kept, stacks, servers, sharing, version: pkg.version });
 
-  // 6. Goals
-  const goals = path.join(root, ".claude", "skills", "project-goals", "GOALS.md");
-  const needsGoals = !existsSync(goals) || !readFileSync(goals, "utf8").trim();
+  // 6. Goals and proof
+  const isEmpty = (file) => !existsSync(file) || !readFileSync(file, "utf8").trim();
+  const needsGoals = isEmpty(path.join(root, ".claude", "skills", "project-goals", "GOALS.md"));
+  const needsProof = isEmpty(path.join(root, ".claude", "skills", "prove-it", "PROOF.md"));
+
+  // Run inside a Claude session (`! npx jaka-k/skillz`): the output lands in the conversation, so brief the agent.
+  if (process.env.CLAUDECODE) {
+    p.outro(pc.green("Factory installed."));
+    console.log("\n" + agentBrief({ needsGoals, needsProof, newConfigs: configs.length > 0 }));
+    return;
+  }
+
   const canStart = ask && opts.claude && needsGoals && onPath("claude");
+  const todo = [
+    needsGoals && `Set the project goals: run ${pc.cyan('claude "/project-goals"')}`,
+    needsProof && `Write how to prove changes work: ${pc.cyan("/prove-it")}`,
+    configs.length && `Wire the tool configs: ${pc.cyan("/setup-validation")}`,
+  ].filter(Boolean);
 
   p.note(
-    needsGoals
-      ? `Set the project goals: run ${pc.cyan('claude "/project-goals"')}\n${configs.length ? `Wire the tool configs: ${pc.cyan("/setup-validation")}\n` : ""}Then start work with ${pc.cyan("/orchestrator")}.`
+    todo.length
+      ? [...todo, `Then start work with ${pc.cyan("/orchestrator")}.`].join("\n")
       : `Start work with ${pc.cyan("/orchestrator")}, ${pc.cyan("/ddd-orchestrator")} or ${pc.cyan("/debug-orchestrator")}.`,
     "Next",
   );
