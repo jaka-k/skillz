@@ -60,3 +60,14 @@ Proposed on 2026-12-31 and left out to keep the skill short. Not yet agreed:
 
 - `ddd-orchestrator` says signed-off domain code changes only with the user's sign-off. An agent can only follow that if it can tell which code is domain code.
 - With no separate artifact, this needs a structural convention, such as a `domain/` folder per bounded context. Decide it together with the reference repos and the structure rule.
+
+## From the first real install (EUROGO, 2027-01-01)
+
+Done in this round: promise, condition and type-import rules; setup-validation notes on committing `.skillz/`, `no-restricted-imports`, ESLint ignoring `.gitignore`, the ESLint 10 peer check and `next typegen`; Next.js and React judgment rules; optional orphan and dev-dependency rules for dependency-cruiser. Still to build:
+
+- **Tailwind stack.** Detect `tailwindcss` in `package.json` and install a `tailwind.md` rule: `@import "tailwindcss" source(none)` plus explicit `@source` folders (automatic detection scans every tracked file, docs and data included), theme namespaces reset with `initial` so only design tokens exist, no `@theme static`, literal class names, no runtime class-merging in client code. A CI check on the built CSS size.
+- **Component-folder layouts in dependency-cruiser.** `packagesRoot` is a single folder, and its root files are all public. React projects laid out like the Node.js website (`ui/Common/Button/index.tsx`, `components/HotelCard/index.tsx`) want several roots and only `index.tsx` public. EUROGO writes its own `.dependency-cruiser.cjs` for this; skillz could accept `packagesRoot` as a list and an `entryPoints` pattern.
+- **An import-boundaries preset for Next.js.** `no-restricted-imports` with banned packages (`next/router`, `moment`, whole `lodash`), no parent-relative imports when path aliases exist, no barrel imports of a component library. Shipped as a function that takes the project's lists, so the non-merging problem is handled once.
+- **knip** for unused files, exports and dependencies (already in the list above); it matters more with agents writing code.
+- **Prettier preferences.** The hook formats with Prettier's defaults when the project has no config. Ask the user once during setup (trailing commas, quotes, width) and write `.prettierrc.json`, since defaults like trailing commas are often not what the user wants.
+
