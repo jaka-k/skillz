@@ -17,10 +17,15 @@ const onPath = (name) => spawnSync("which", [name]).status === 0;
 const dirOf = (f) => "./" + path.relative(root, path.dirname(f));
 
 // One entry per language: which files, which linter, how to call it.
-// `format` (optional) rewrites the file first, so lint never fails on formatting.
+// `format` (optional) is [formatter, args]. It rewrites the file first, so lint never fails on formatting.
 const linters = [
-  { ext: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"], bin: () => localBin("eslint"), args: (f) => [f] },
-  { ext: [".py"], bin: () => "ruff", format: (f) => ["format", "--quiet", f], args: (f) => ["check", f] },
+  {
+    ext: [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"],
+    format: (f) => [localBin("prettier"), ["--write", "--log-level", "silent", f]],
+    bin: () => localBin("eslint"),
+    args: (f) => [f],
+  },
+  { ext: [".py"], format: (f) => ["ruff", ["format", "--quiet", f]], bin: () => "ruff", args: (f) => ["check", f] },
   { ext: [".go"], bin: () => "golangci-lint", args: (f) => ["run", dirOf(f)] },
   { ext: [".kt", ".kts"], bin: () => "ktlint", args: (f) => [f] },
 ];
@@ -28,11 +33,15 @@ const linters = [
 const linter = linters.find((l) => l.ext.includes(path.extname(file)));
 if (!linter) process.exit(0);
 
-const bin = linter.bin();
-const installed = path.isAbsolute(bin) ? existsSync(bin) : onPath(bin);
-if (!installed) process.exit(0);
+const installed = (b) => (path.isAbsolute(b) ? existsSync(b) : onPath(b));
 
-if (linter.format) spawnSync(bin, linter.format(file), { cwd: root, timeout: 60_000 });
+if (linter.format) {
+  const [formatter, formatArgs] = linter.format(file);
+  if (installed(formatter)) spawnSync(formatter, formatArgs, { cwd: root, timeout: 60_000 });
+}
+
+const bin = linter.bin();
+if (!installed(bin)) process.exit(0);
 
 const run = spawnSync(bin, linter.args(file), { cwd: root, encoding: "utf8", timeout: 60_000 });
 if (run.status === 0) process.exit(0);
