@@ -27,13 +27,15 @@ Run it in the root of a project. It writes to `.claude/`:
 
 - Three orchestrators (`/orchestrator`, `/ddd-orchestrator`, `/debug-orchestrator`) and the skills they call.
 - One rule file per detected stack: Next.js, React, TypeScript, Go, Python or Kotlin. A rule's server section is installed only when that stack runs a server.
-- The lint hook. It formats and lints every file the agent edits.
+- Two hooks. The lint hook formats and lints every file the agent edits. The doctor hook runs at every session start and tells the agent what the install still needs.
 
-For stacks with boilerplate tool configs (TypeScript so far), it also copies them to `.skillz/`. Run `/setup-validation` in Claude to wire them into the project's own configs: the agent adds the `extends` lines, removes duplicate rules, and proves each check fails when it should.
+For stacks with boilerplate tool configs (TypeScript so far), it also copies them to `.skillz/`. Run `/setup-validation` in Claude to wire them into the project's own configs: the agent adds the `extends` lines, removes duplicate rules, and proves each check fails when it should. With `--with-setup-validation` the installer does the mechanical part itself (tsconfig `extends`, the ESLint import, missing `lint` and `typecheck` scripts) and leaves the agent the judgment: differing duplicates, the baseline of existing violations, and proving each rule bites.
 
 It then offers to start Claude with `/project-goals` to write the project's goals.
 
 Inside a Claude session, run it as `! npx jaka-k/skillz`. It skips the prompts and ends with a brief for the agent, which then asks you for what is missing: the project goals, how to prove a change works in this repo (`prove-it`), and the tool config wiring.
+
+`npx jaka-k/skillz doctor` checks that the install is finished: goals and proof written, configs wired in, scripts present, a team install not git-ignored. It exits 1 while anything is open, so it also works in CI.
 
 Running it again is safe. Files skillz wrote and nobody changed get updated. Files someone changed are listed, and you choose which to overwrite. `GOALS.md` and `PROOF.md` are never touched.
 
@@ -44,6 +46,7 @@ Running it again is safe. Files skillz wrote and nobody changed get updated. Fil
 | `--personal` | Keep the install out of git |
 | `--dir <path>` | Install into another directory |
 | `--no-claude` | Skip the offer to start Claude |
+| `--with-setup-validation` | Also wire `.skillz/` into tsconfig, ESLint and the scripts |
 
 ## Developing
 

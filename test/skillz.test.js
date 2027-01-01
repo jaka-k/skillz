@@ -116,3 +116,106 @@ test("the agent brief lists only the setup that is missing", () => {
 
   assert.match(agentBrief({ needsGoals: false, needsProof: false, newConfigs: false }), /Everything is set up/);
 });
+
+import { runDoctor, formatReport, parseJsonc } from "../base-factory/hooks/doctor.mjs";
+import { wireTsconfig, wireEslint, wireScripts, wireStacks } from "../src/wire.js";
+
+const NEXT_ESLINT = `import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  globalIgnores([".next/**"]),
+]);
+
+export default eslintConfig;
+`;
+
+const installed = (extra = {}) =>
+  project({
+    ".claude/skillz.json": JSON.stringify({ stacks: ["typescript"], sharing: "team", pending: [] }),
+    "package.json": JSON.stringify({ devDependencies: {} }),
+    "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }),
+    "eslint.config.mjs": NEXT_ESLINT,
+    ...extra,
+  });
+
+test("doctor reports every unfinished step and passes once they are done", () => {
+  const root = installed({ ".gitignore": ".skillz\n" });
+  const open = runDoctor(root).checks.filter((c) => !c.ok).map((c) => c.label);
+  assert.equal(open.length, 6);
+  assert.match(formatReport(runDoctor(root)), /setup incomplete: 6 open items/);
+
+  const done = installed({
+    ".claude/skills/project-goals/GOALS.md": "# Goals\n- G1\n",
+    ".claude/skills/prove-it/PROOF.md": "# Proof\n",
+    "tsconfig.json": '{ "extends": "./.skillz/tsconfig.json" } // comment\n',
+    "eslint.config.mjs": 'import skillz from "./.skillz/eslint.mjs";\nexport default [...skillz];\n',
+    "package.json": JSON.stringify({ scripts: { lint: "eslint", typecheck: "tsc --noEmit" } }),
+  });
+  assert.ok(runDoctor(done).checks.every((c) => c.ok));
+  assert.equal(formatReport(runDoctor(done)), "skillz setup complete.");
+});
+
+test("doctor keeps setup-validation open while it is pending", () => {
+  const root = installed({ ".claude/skillz.json": JSON.stringify({ stacks: [], sharing: "team", pending: ["setup-validation"] }) });
+  assert.ok(runDoctor(root).checks.some((c) => !c.ok && /setup-validation/.test(c.label)));
+});
+
+test("doctor says so when skillz is not installed", () => {
+  assert.equal(runDoctor(project({})).installed, false);
+});
+
+test("parseJsonc reads tsconfig comments and trailing commas but keeps // inside strings", () => {
+  assert.deepEqual(parseJsonc('{ "a": "http://x", /* c */ "b": [1,], }'), { a: "http://x", b: [1] });
+});
+
+test("wireTsconfig adds extends, removes true duplicates and flags false ones", () => {
+  const root = project({ "tsconfig.json": JSON.stringify({ extends: "next/tsconfig", compilerOptions: { strict: true, noUncheckedIndexedAccess: false } }) });
+  const r = wireTsconfig(root);
+  const out = JSON.parse(readFileSync(path.join(root, "tsconfig.json"), "utf8"));
+  assert.deepEqual(out.extends, ["next/tsconfig", "./.skillz/tsconfig.json"]);
+  assert.equal(out.compilerOptions.strict, undefined);
+  assert.equal(out.compilerOptions.noUncheckedIndexedAccess, false);
+  assert.ok(r.left.some((l) => /noUncheckedIndexedAccess: false/.test(l)));
+  assert.match(wireTsconfig(root).done[0], /already extends/);
+});
+
+test("wireTsconfig leaves a tsconfig with comments to the agent", () => {
+  const root = project({ "tsconfig.json": '{ // c\n "compilerOptions": {} }' });
+  assert.equal(wireTsconfig(root).done.length, 0);
+  assert.match(readFileSync(path.join(root, "tsconfig.json"), "utf8"), /\/\/ c/);
+});
+
+test("wireEslint spreads skillz last in a Next.js defineConfig and is idempotent", () => {
+  const root = project({ "eslint.config.mjs": NEXT_ESLINT });
+  wireEslint(root);
+  const out = readFileSync(path.join(root, "eslint.config.mjs"), "utf8");
+  assert.match(out, /import nextVitals from "eslint-config-next\/core-web-vitals";\nimport skillz from "\.\/\.skillz\/eslint\.mjs";/);
+  assert.match(out, /globalIgnores\(\["\.next\/\*\*"\]\),\n  \.\.\.skillz\n\]\);/);
+  wireEslint(root);
+  assert.equal(readFileSync(path.join(root, "eslint.config.mjs"), "utf8"), out);
+});
+
+test("wireEslint handles a plain exported array without a trailing comma", () => {
+  const root = project({ "eslint.config.js": 'import js from "@eslint/js";\nexport default [\n  js.configs.recommended\n];\n' });
+  wireEslint(root);
+  assert.match(readFileSync(path.join(root, "eslint.config.js"), "utf8"), /js\.configs\.recommended,\n  \.\.\.skillz\n\];/);
+});
+
+test("wireScripts adds only missing scripts and keeps the indent", () => {
+  const root = project({ "package.json": '{\n    "scripts": {\n        "lint": "next lint"\n    }\n}\n' });
+  wireScripts(root);
+  const text = readFileSync(path.join(root, "package.json"), "utf8");
+  assert.equal(JSON.parse(text).scripts.lint, "next lint");
+  assert.equal(JSON.parse(text).scripts.typecheck, "tsc --noEmit");
+  assert.match(text, /^\{\n {4}"scripts"/);
+});
+
+test("wireStacks always leaves the judgment steps for setup-validation", () => {
+  const root = installed();
+  const r = wireStacks(root, new Set(["typescript"]));
+  assert.ok(r.done.length >= 3);
+  assert.ok(r.left.some((l) => /each rule bites/.test(l)));
+  assert.ok(r.left.some((l) => /typescript-eslint/.test(l)));
+});

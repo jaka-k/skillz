@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Setup validation
 
-The installer copied my boilerplate configs into `.skillz/`. They do nothing until the project's own configs point at them. Wire them in, one stack at a time.
+The installer copied my boilerplate configs into `.skillz/`. With `--with-setup-validation` it has already done the mechanical wiring (tsconfig `extends`, the ESLint import, scripts); check what it did and continue with the steps it left. They do nothing until the project's own configs point at them. Wire them in, one stack at a time.
 
 ## Steps
 
@@ -20,3 +20,4 @@ The installer copied my boilerplate configs into `.skillz/`. They do nothing unt
 6. **Existing violations:** run every check on the whole project. If the code already breaks a rule, show the user the count and where. Agree how to start: fix them now, or record them as the baseline so only new violations fail. Never weaken a rule to make the code pass.
 7. **Prove it bites:** for each rule, break it once in a scratch change, watch the check fail with the expected message, then undo the change.
 8. Report what was wired, what was removed as a duplicate, what the user decided, and the baseline.
+9. Remove `setup-validation` from `pending` in `.claude/skillz.json`. `node .claude/hooks/doctor.mjs` should now report no open tool-config items.

@@ -13,11 +13,14 @@ import { STACKS, detectStack } from "../src/detect.js";
 import { classify, installHooks, ignorePaths, loadState, saveState, writeFiles } from "../src/install.js";
 import { hookSettings, listSkills, planFiles } from "../src/template.js";
 import { agentBrief } from "../src/brief.js";
+import { wireStacks } from "../src/wire.js";
+import { formatReport, runDoctor } from "../base-factory/hooks/doctor.mjs";
 
 const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
 
 const HELP = `
 Usage: npx jaka-k/skillz [options]
+       npx jaka-k/skillz doctor    check that the install is finished
 
 Run it in the root of a project. It detects the stack and installs the base
 factory into .claude/: skills, language rules and the lint hook.
@@ -29,11 +32,15 @@ Options
       --team       commit the install with the repo (default)
       --dir <path> install into another directory
       --no-claude  don't offer to start Claude afterwards
+      --with-setup-validation
+                   also wire .skillz/ into tsconfig.json, the ESLint config and
+                   package.json scripts; the agent still checks duplicates,
+                   the baseline and that each rule bites
   -h, --help       show this help
 `;
 
 function parseArgs(argv) {
-  const opts = { yes: false, dryRun: false, sharing: null, dir: process.cwd(), claude: true };
+  const opts = { yes: false, dryRun: false, sharing: null, dir: process.cwd(), claude: true, wire: false, command: "install" };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-y" || a === "--yes") opts.yes = true;
@@ -41,6 +48,8 @@ function parseArgs(argv) {
     else if (a === "--personal") opts.sharing = "personal";
     else if (a === "--team") opts.sharing = "team";
     else if (a === "--no-claude") opts.claude = false;
+    else if (a === "--with-setup-validation") opts.wire = true;
+    else if (a === "doctor" && i === 0) opts.command = "doctor";
     else if (a === "--dir") opts.dir = path.resolve(argv[++i] ?? ".");
     else if (a === "-h" || a === "--help") opts.help = true;
     else throw new Error(`unknown option: ${a}`);
@@ -73,6 +82,11 @@ const onPath = (bin) => spawnSync("which", [bin], { stdio: "ignore" }).status ==
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) return console.log(HELP);
+  if (opts.command === "doctor") {
+    const result = runDoctor(opts.dir);
+    console.log(formatReport(result));
+    process.exit(result.installed && result.checks.every((c) => c.ok) ? 0 : 1);
+  }
 
   const root = opts.dir;
   const ask = interactive(opts);
@@ -154,7 +168,7 @@ async function main() {
       ...(planned.some((f) => f.kind === "config")
         ? [`${pc.bold(planned.filter((f) => f.kind === "config").length)} tool configs  ${pc.dim("→ .skillz/")}`]
         : []),
-      `${pc.bold(1)} lint hook  ${pc.dim(`→ .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
+      `${pc.bold(2)} hooks  ${pc.dim(`lint, doctor → .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
       "",
       `${pc.green(`${count("new")} new`)}  ${pc.cyan(`${count("update")} updated`)}  ${pc.dim(`${count("unchanged")} unchanged`)}  ${modified.length ? pc.yellow(`${modified.length} changed locally`) : ""}`,
     ].join("\n"),
@@ -211,11 +225,11 @@ async function main() {
   }
 
   let hookResult;
-  await step(opts, "Wiring the lint hook", async () => {
+  await step(opts, "Wiring the hooks", async () => {
     writeFiles(root, toWrite.filter((f) => f.kind === "hook"));
     hookResult = installHooks(root, hookSettings(), { sharing });
     if (hookResult.error) return pc.yellow(`Lint hook copied, settings left alone: ${hookResult.error}`);
-    return hookResult.added ? `Lint hook added to ${path.relative(root, hookResult.file)}` : "Lint hook already wired";
+    return hookResult.added ? `Hooks added to ${path.relative(root, hookResult.file)}` : "Hooks already wired";
   });
 
   if (sharing === "personal") {
@@ -225,7 +239,23 @@ async function main() {
     });
   }
 
-  saveState(root, { files: kept, stacks, servers, sharing, version: pkg.version });
+  let wired = null;
+  if (opts.wire && configs.length) {
+    await step(opts, "Wiring .skillz/ into the project's configs", async () => {
+      wired = wireStacks(root, stacks);
+      return `Wired: ${wired.done.length ? wired.done.join(", ") : "nothing to change"}`;
+    });
+    if (wired.left.length) p.log.warn(`Left for /setup-validation:\n${wired.left.map((l) => "  " + l).join("\n")}`);
+  }
+
+  saveState(root, {
+    files: kept,
+    stacks,
+    servers,
+    sharing,
+    version: pkg.version,
+    pending: configs.length ? ["setup-validation"] : [],
+  });
 
   // 6. Goals and proof
   const isEmpty = (file) => !existsSync(file) || !readFileSync(file, "utf8").trim();
@@ -235,7 +265,7 @@ async function main() {
   // Run inside a Claude session (`! npx jaka-k/skillz`): the output lands in the conversation, so brief the agent.
   if (process.env.CLAUDECODE) {
     p.outro(pc.green("Factory installed."));
-    console.log("\n" + agentBrief({ needsGoals, needsProof, newConfigs: configs.length > 0 }));
+    console.log("\n" + agentBrief({ needsGoals, needsProof, newConfigs: configs.length > 0, wired }));
     return;
   }
 

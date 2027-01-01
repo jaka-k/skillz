@@ -12,6 +12,9 @@ const file = input?.tool_input?.file_path;
 if (!file || !existsSync(file)) process.exit(0);
 
 const root = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+// Only lint files inside this project: another repo has its own linters and configs.
+const rel = path.relative(root, path.resolve(file));
+if (rel.startsWith("..") || path.isAbsolute(rel)) process.exit(0);
 const localBin = (name) => path.join(root, "node_modules", ".bin", name);
 const onPath = (name) => spawnSync("which", [name]).status === 0;
 const dirOf = (f) => "./" + path.relative(root, path.dirname(f));
