@@ -25,6 +25,17 @@ Things to build later. Not loaded by any skill.
 - Each rule file: "Enforced by" (lint and tools) first, "Judgment" (what no tool can check) last.
 - To fill: the rules themselves; dependency-cruiser for TypeScript; a pre-commit backstop for all languages (Matt Pocock's `setup-pre-commit`); duplicate and dead-code checks (for example `jscpd`, `knip`).
 
+## Validation layer: boundary checks (Go first)
+
+- `go.md` claims `depguard` enforces the domain boundary, but the install ships no `.golangci.yml`. Close that gap here.
+- Scripts in skillz do it. The install copies `boundaries.mjs` into `.claude/hooks/`, and hooks run it for the agent.
+- The script splits packages by their imports: a package that imports infrastructure (`database/sql`, `pgx`, `net/http`, Redis, cloud SDKs) is an adapter, anything else is domain. It writes a `depguard` rule so domain packages never import infrastructure or adapter packages.
+- Session start: if there is no `depguard` config, generate it from the current code. Existing violations are the baseline; only new ones fail. Show the user the first split, because it sets every later rule.
+- Every edit: the existing lint hook already runs `golangci-lint`, so `depguard` runs once the config exists.
+- New package: classify it by its imports. A new adapter needs the user's approval, or an agent escapes the rule by importing `pgx` into new domain code.
+- Merge into an existing `.golangci.yml`, never overwrite it silently.
+- The same pattern later covers Kotlin and TypeScript (dependency-cruiser).
+
 ## Debug orchestrator: parked lines
 
 Proposed on 2026-12-31 and left out to keep the skill short. Not yet agreed:

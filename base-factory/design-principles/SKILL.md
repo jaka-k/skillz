@@ -8,7 +8,7 @@ description: Durable principles for making design decisions. Read before any des
 - **Pit of success:** the code makes the right thing easy and the wrong thing hard.
 - **The next ticket:** shape the code so the next ticket is a small addition in an obvious place, like another method on a class whose state is already prepared. Easily expandable, not overcomplicated. Prepare the organisation up front: layers, where things go, one owner for state, clear names. Abstractions wait for the second real case.
 - **Structure:** follow the file conventions of the language or framework. Reference repos show what good looks like.
-- **Backend:** layered, with clear, testable boundaries between the layers.
+- **Backend:** clear, testable boundaries, with dependencies pointing one way. The language rule names the architecture.
 - **Frontend:** small components, state as local as possible. A state change re-renders only the part that owns it, not the whole tree.
 - **Extension:** once a variation point has been discovered, add new behaviour through extension patterns such as strategy and command, without changing core logic.
 - **Interfaces are discovered, not invented:** one adapter is a guess at a seam. Two adapters make it real.
