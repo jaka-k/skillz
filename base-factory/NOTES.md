@@ -35,6 +35,7 @@ Things to build later. Not loaded by any skill.
 - New package: classify it by its imports. A new adapter needs the user's approval, or an agent escapes the rule by importing `pgx` into new domain code.
 - Merge into an existing `.golangci.yml`, never overwrite it silently.
 - The same pattern later covers Kotlin and TypeScript (dependency-cruiser).
+- Go dev loop: hot reloading with Air (`air-verse/air`), so the running server rebuilds after every edit.
 
 ## Debug orchestrator: parked lines
 

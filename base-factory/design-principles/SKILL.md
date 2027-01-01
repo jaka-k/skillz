@@ -12,6 +12,7 @@ description: Durable principles for making design decisions. Read before any des
 - **Frontend:** small components, state as local as possible. A state change re-renders only the part that owns it, not the whole tree.
 - **Extension:** once a variation point has been discovered, add new behaviour through extension patterns such as strategy and command, without changing core logic.
 - **Interfaces are discovered, not invented:** one adapter is a guess at a seam. Two adapters make it real.
+- **Test helpers at module boundaries:** a service used by other modules ships with the test helpers its consumers need, such as a stub or a fake. The module that owns the service also owns them.
 - **Boundaries:** check bad input once, where it enters. Inside, rule out impossible states with types.
 - **Refactor before you add:** fit new behaviour into the existing code path.
 - **Refactor the code you touch, nothing beyond it.**
