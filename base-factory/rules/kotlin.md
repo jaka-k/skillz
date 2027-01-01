@@ -19,5 +19,4 @@ paths:
 
 ## Servers
 
-- **One base exception:** every error extends one app exception with an error code. In dev, the response shows the code and details. In prod, it shows a polished message.
 - **Outgoing calls through shared clients:** one public and one internal HTTP client, both with tracing and serialization set up.
