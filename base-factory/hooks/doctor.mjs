@@ -132,9 +132,11 @@ export function runDoctor(root) {
   }
 
   if (existsSync(path.join(root, ".githooks", "pre-commit"))) {
-    const hooksPath = spawnSync("git", ["config", "--get", "core.hooksPath"], { cwd: root, encoding: "utf8" });
+    const hooksPath = spawnSync("git", ["config", "--get", "core.hooksPath"], { cwd: root, encoding: "utf8" }).stdout?.trim() ?? "";
+    // Another hook manager (Husky) is fine when its pre-commit calls the checks.
+    const other = hooksPath && hooksPath !== ".githooks" ? read(path.join(root, hooksPath, "pre-commit")) : null;
     add(
-      hooksPath.status === 0 && hooksPath.stdout.trim() === ".githooks",
+      hooksPath === ".githooks" || Boolean(other?.includes("check.mjs")),
       "git runs the pre-commit hook (core.hooksPath is .githooks)",
       "run git config core.hooksPath .githooks",
     );
