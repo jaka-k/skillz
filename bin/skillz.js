@@ -35,7 +35,7 @@ Options
       --with-setup-validation
                    also wire .skillz/ into tsconfig.json, the ESLint config and
                    package.json scripts; the agent still checks duplicates,
-                   the baseline and that each rule bites
+                   existing violations and that each rule bites
   -h, --help       show this help
 `;
 

@@ -133,7 +133,7 @@ export function runDoctor(root) {
   if (pending.has("setup-validation")) {
     add(
       false,
-      "setup-validation finished (duplicates, baseline, prove it bites)",
+      "setup-validation finished (duplicates, existing violations fixed, prove it bites)",
       "run /setup-validation; it removes itself from pending in .claude/skillz.json when done",
     );
   }

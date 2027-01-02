@@ -16,7 +16,7 @@ Dev dependencies: `typescript`, `eslint`, `typescript-eslint`, `prettier`, `depe
 - `extends` does not carry over `include`, `files` or paths that depend on where the file lives. Keep those in the project's file.
 - In a monorepo, wire the root config, and check that each package's `tsconfig.json` extends the root.
 - Next.js: after changing `paths` (for example removing the default `@/*` alias), run `next typegen`. The generated route types in `.next/types` still import through the old alias, and `tsc` fails until they are regenerated.
-- `noUncheckedIndexedAccess` usually breaks existing code. Count the errors with `tsc --noEmit` and take them to step 6.
+- `noUncheckedIndexedAccess` usually breaks existing code. Count the errors with `tsc --noEmit` and fix them in step 6.
 
 ## ESLint
 
@@ -33,7 +33,7 @@ Dev dependencies: `typescript`, `eslint`, `typescript-eslint`, `prettier`, `depe
 - **ESLint does not read `.gitignore`.** Notes, scraped HTML, exported data and other non-source folders get linted and flood the output with warnings. Add them to `globalIgnores` before turning on `--max-warnings 0`.
 - Typed linting (`projectService`) needs every linted `.ts` file to be in a tsconfig. Config files at the root (`eslint.config.mjs`, `*.config.ts`) often are not. Add them to the project's ignores, or to `allowDefaultProject` if they must be linted.
 - Duplicates to look for: `no-explicit-any`, `consistent-type-assertions`, `switch-exhaustiveness-check`, `no-floating-promises`, `no-misused-promises`, `await-thenable`, `no-unnecessary-condition`, `prefer-nullish-coalescing` and `consistent-type-imports` already set in the project config.
-- `no-floating-promises`, `no-misused-promises` and `no-unnecessary-condition` often flag existing code (async event handlers, defensive checks). Count the errors and take them to step 6, like `noUncheckedIndexedAccess`.
+- `no-floating-promises`, `no-misused-promises` and `no-unnecessary-condition` often flag existing code (async event handlers, defensive checks). Count the errors and fix them in step 6, like `noUncheckedIndexedAccess`.
 - Next.js and React projects: keep `eslint-config-next` and `eslint-plugin-react-hooks` as they are, and spread skillz after them.
 - Run the package manager's peer check (`pnpm peers check`, `npm ls`). On ESLint 10, `eslint-config-next` may still pull in plugins whose peer range ends at ESLint 9 (for example `eslint-plugin-import`). It usually runs, but tell the user so they can choose to pin ESLint 9 or wait for the preset.
 - Scripts to add if missing: `"lint": "eslint --max-warnings 0"`, `"typecheck": "tsc --noEmit"`, `"format:check": "prettier --check ."`, and `lint:deps` (below).

@@ -1,7 +1,7 @@
 // `--with-setup-validation`: the mechanical part of the setup-validation skill.
 // It wires .skillz/ into the project's own configs where that is a safe text edit,
 // and reports everything it left for the agent (duplicates with different values,
-// files it can't edit safely, the baseline, proving each rule bites).
+// files it can't edit safely, existing violations, proving each rule bites).
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -115,6 +115,6 @@ export function wireStacks(root, stacks) {
     const deps = missingDevDependencies(root);
     if (deps.length) left.push(`install dev dependencies: ${deps.join(", ")}`);
   }
-  left.push("duplicates, the baseline of existing violations and proving each rule bites: run /setup-validation");
+  left.push("duplicates, fixing existing violations and proving each rule bites: run /setup-validation");
   return { done, left };
 }

@@ -30,7 +30,7 @@ Things to build later. Not loaded by any skill.
 - `go.md` claims `depguard` enforces the domain boundary, but the install ships no `.golangci.yml`. Close that gap here.
 - Scripts in skillz do it. The install copies `boundaries.mjs` into `.claude/hooks/`, and hooks run it for the agent.
 - The script splits packages by their imports: a package that imports infrastructure (`database/sql`, `pgx`, `net/http`, Redis, cloud SDKs) is an adapter, anything else is domain. It writes a `depguard` rule so domain packages never import infrastructure or adapter packages.
-- Session start: if there is no `depguard` config, generate it from the current code. Existing violations are the baseline; only new ones fail. Show the user the first split, because it sets every later rule.
+- Session start: if there is no `depguard` config, generate it from the current code. Existing violations are fixed before the rule goes live (no baseline, decided 2027-01-02). Show the user the first split, because it sets every later rule.
 - Every edit: the existing lint hook already runs `golangci-lint`, so `depguard` runs once the config exists.
 - New package: classify it by its imports. A new adapter needs the user's approval, or an agent escapes the rule by importing `pgx` into new domain code.
 - Merge into an existing `.golangci.yml`, never overwrite it silently.
