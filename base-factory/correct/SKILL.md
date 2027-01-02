@@ -16,7 +16,7 @@ Assume the next agent sees only the files it opened, copies the nearest example 
 
 1. Architecture: one owner per piece of state, one supported way per task. Delete the old way an agent would copy.
 2. Types: the wrong state can't be written.
-3. Lint or check: its error names the fix. If the pattern is already common, fail only when a change adds more.
+3. Lint or check: its error names the fix. Fix every existing case in the same change that adds the check.
 4. Test the behaviour.
 5. Docs last, only for judgment calls. Nothing fails when an agent skips them.
 

@@ -17,7 +17,7 @@ The installer copied my boilerplate configs into `.skillz/`. With `--with-setup-
    - Same setting: remove the project's copy.
    - Different setting: show the user both and ask which one wins. Never decide it silently.
 5. **Dependencies:** install what the stack file lists, with the project's package manager.
-6. **Existing violations:** run every check on the whole project. If the code already breaks a rule, show the user the count and where. Agree how to start: fix them now, or record them as the baseline so only new violations fail. Never weaken a rule to make the code pass.
+6. **Existing violations:** run every check on the whole project. If the code already breaks a rule, show the user the count and where, then fix them all. There is no baseline: setup is finished only when every check passes. Never weaken a rule to make the code pass.
 7. **Prove it bites:** for each rule, break it once in a scratch change, watch the check fail with the expected message, then undo the change.
-8. Report what was wired, what was removed as a duplicate, what the user decided, and the baseline.
+8. Report what was wired, what was removed as a duplicate, what the user decided, and the violations fixed.
 9. Remove `setup-validation` from `pending` in `.claude/skillz.json`. `node .claude/hooks/doctor.mjs` should now report no open tool-config items.
