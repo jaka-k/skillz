@@ -9,7 +9,11 @@ import { parseJsonc } from "../base-factory/hooks/doctor.mjs";
 
 const SKILLZ_TSCONFIG = "./.skillz/tsconfig.json";
 const ESLINT_CONFIGS = ["eslint.config.mjs", "eslint.config.js", "eslint.config.ts", "eslint.config.mts"];
-const SCRIPTS = { lint: "eslint --max-warnings 0", typecheck: "tsc --noEmit" };
+const SCRIPTS = {
+  lint: "eslint --max-warnings 0",
+  typecheck: "tsc --noEmit",
+  "lint:deps": "depcruise . --config .skillz/dependency-cruiser.cjs",
+};
 
 const isSkillz = (e) => typeof e === "string" && e.replace(/^\.\//, "") === ".skillz/tsconfig.json";
 
@@ -99,7 +103,7 @@ export function missingDevDependencies(root) {
   if (!existsSync(file)) return [];
   const pkg = JSON.parse(readFileSync(file, "utf8"));
   const have = { ...pkg.dependencies, ...pkg.devDependencies };
-  return ["typescript", "eslint", "typescript-eslint", "prettier"].filter((d) => !have[d]);
+  return ["typescript", "eslint", "typescript-eslint", "prettier", "dependency-cruiser"].filter((d) => !have[d]);
 }
 
 // Wire every stack that has a mechanical part. Only TypeScript so far.
@@ -112,6 +116,7 @@ export function wireStacks(root, stacks) {
       done.push(...r.done);
       left.push(...r.left);
     }
+    left.push("dependency-cruiser already fails on import cycles; ask the user which folders hold modules and set package.json skillz.modules (setup-validation/typescript.md)");
     const deps = missingDevDependencies(root);
     if (deps.length) left.push(`install dev dependencies: ${deps.join(", ")}`);
   }

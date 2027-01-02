@@ -1,112 +1,113 @@
 // Managed by skillz. Adapted from Matt Pocock's setup-ts-deep-modules
 // (https://github.com/mattpocock/skills, MIT).
-// The packages root comes from package.json: { "skillz": { "packagesRoot": "src/packages" } }.
 // @ts-check
-// Deep-module enforcement for dependency-cruiser.
 //
-// Each package under the packages root is a DEEP MODULE: a lot of behaviour
-// behind a small interface. A package's PUBLIC SURFACE is its ENTRY POINTS:
-// the files at the package root. Implementation lives in SUBFOLDERS and is
-// private (by convention `lib/` for implementation and `tests/` for tests,
-// though any subfolder is private). A package may expose several small entry
-// points (index.ts, client.ts, server.ts, …); prefer that over one giant
-// barrel index.
+// Each module is a DEEP MODULE: a lot of behaviour behind a small interface.
+// Code outside a module imports only its ENTRY POINTS. Everything else in the
+// module is private. A module's own files import each other freely.
 //
+// Configure it in package.json (no need to edit this file):
+//   "skillz": {
+//     "modules": ["src/packages/*"],   // globs; each match is one module root. `*` is one folder.
+//     "entryPoints": ["index"]          // optional: only these root files are public
+//   }
+// - Flat packages folder:    "modules": ["src/packages/*"]  (every file at a package root is public)
+// - Component folders, as on the Node.js website (components/Common/Button/index.tsx):
+//                            "modules": ["components/*/*"], "entryPoints": ["index"]
+// - "packagesRoot": "src/packages" still works and means "modules": ["src/packages/*"].
+// Import cycles fail everywhere, with or without modules.
 
-/** Where packages live. One immediate child dir per package (flat, no nesting). */
-const PACKAGES_ROOT = require(require("node:path").resolve("package.json")).skillz?.packagesRoot ?? "src/packages";
+const path = require("node:path");
+const { readFileSync } = require("node:fs");
+
+/** @returns {{ modules?: string[], entryPoints?: string[], packagesRoot?: string }} */
+function settings() {
+  try {
+    return JSON.parse(readFileSync(path.resolve("package.json"), "utf8")).skillz ?? {};
+  } catch {
+    return {};
+  }
+}
+
+const cfg = settings();
+const MODULES = cfg.modules ?? (cfg.packagesRoot ? [`${cfg.packagesRoot}/*`] : ["src/packages/*"]);
+const ENTRY_POINTS = cfg.entryPoints ?? null;
 
 // --- derived patterns (no need to edit) -------------------------------------
-const R = PACKAGES_ROOT;
-/**
- * A package's private internals: anything nested inside a package subfolder.
- * The package's root files are its entry points and are NOT matched here:
- * they stay importable from outside.
- */
-const PACKAGE_INTERNALS = `^${R}/[^/]+/[^/]+/`;
+const escape = (s) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+const globToRegex = (glob) =>
+  glob
+    .replace(/\/+$/, "")
+    .split("/")
+    .map((seg) => (seg === "*" ? "[^/]+" : escape(seg)))
+    .join("/");
+
+/** Any module root. Group 1 is the root, for same-module checks (`$1`). */
+const MODULE = `(${MODULES.map(globToRegex).join("|")})`;
+const ANY_MODULE = `(?:${MODULES.map(globToRegex).join("|")})`;
+/** A public file at a module root: any root file, or only the named entry points. */
+const ENTRY_FILE = ENTRY_POINTS ? `(?:${ENTRY_POINTS.map(escape).join("|")})\\.[cm]?[jt]sx?` : "[^/]+";
+/** A module's private internals: anything in it that is not a public root file. */
+const INTERNALS = `^${ANY_MODULE}/(?!${ENTRY_FILE}$).+`;
+const TESTS = `^${ANY_MODULE}/tests/`;
 
 /** @type {import('dependency-cruiser').IConfiguration} */
 module.exports = {
   forbidden: [
     {
-      name: "entrypoint-boundary-from-app",
-      comment:
-        "App/root code may import a package's entry points (its root files), but nothing inside its subfolders.",
+      name: "entry-points-only-from-outside",
+      comment: "Code outside a module imports only its entry points, never its internals.",
       severity: "error",
-      from: { pathNot: `^${R}/` }, // importer is NOT inside any package
-      to: { path: PACKAGE_INTERNALS },
+      from: { pathNot: `^${ANY_MODULE}/` },
+      to: { path: INTERNALS },
     },
     {
-      name: "entrypoint-boundary-across-packages",
-      comment:
-        "A package's own files import each other freely, but may reach OTHER packages only through their entry points, never their internals.",
+      name: "entry-points-only-across-modules",
+      comment: "A module's own files import each other freely, but reach other modules only through their entry points.",
       severity: "error",
-      // importer is inside a package ($1), but is not a test file
-      from: { path: `^${R}/([^/]+)/`, pathNot: `^${R}/[^/]+/tests/` },
-      to: {
-        path: PACKAGE_INTERNALS,
-        pathNot: `^${R}/$1/`, // same package → intra-package freedom
-      },
+      from: { path: `^${MODULE}/`, pathNot: TESTS },
+      to: { path: INTERNALS, pathNot: "^$1/" },
     },
     {
-      name: "tests-through-entrypoints",
+      name: "tests-through-entry-points",
       comment:
-        "A package's tests exercise it through its entry points like everyone else: they may import any package's entry points and their own tests/ fixtures, but never any package's internals, not even their own.",
+        "A module's tests use it through its entry points like everyone else: they import entry points and their own tests/ fixtures, never internals, not even their own.",
       severity: "error",
-      from: { path: `^${R}/([^/]+)/tests/` }, // a test file, in package $1
-      to: {
-        path: PACKAGE_INTERNALS,
-        pathNot: `^${R}/$1/tests/`, // own tests/ fixtures → allowed
-      },
+      from: { path: `^${MODULE}/tests/` },
+      to: { path: INTERNALS, pathNot: "^$1/tests/" },
     },
     {
       name: "tests-folder-is-private",
-      comment:
-        "A package's tests/ folder is reachable only from tests: nothing else may import fixtures.",
+      comment: "A module's tests/ folder is reachable only from tests: nothing else imports fixtures.",
       severity: "error",
-      from: { pathNot: `^${R}/[^/]+/tests/` }, // importer is not itself a test
-      to: { path: `^${R}/[^/]+/tests/` },
+      from: { pathNot: TESTS },
+      to: { path: TESTS },
     },
     {
       name: "no-circular",
-      comment: "No dependency cycles. Scope to `^${R}/` if you want to allow cycles outside packages.",
+      comment: "No dependency cycles.",
       severity: "error",
       from: {},
       to: { circular: true, viaOnly: { dependencyTypesNot: ["type-only"] } },
     },
 
     // --- Layering (optional, off by default) ----------------------------------
-    // Interface-hiding controls HOW you import (through the entry points).
-    // Layering controls WHICH packages may depend on which. Add your own rules
-    // here, e.g.:
-    //
-    // {
-    //   name: "ui-may-not-depend-on-billing",
-    //   severity: "error",
-    //   from: { path: `^${R}/ui/` },
-    //   to:   { path: `^${R}/billing/` },
-    // },
+    // Entry points control HOW you import. Layering controls WHICH modules may
+    // depend on which, e.g.:
+    // { name: "ui-may-not-depend-on-billing", severity: "error",
+    //   from: { path: "^src/packages/ui/" }, to: { path: "^src/packages/billing/" } },
 
     // --- Hygiene (optional, off by default) -----------------------------------
     // Turn these on once the project's entry points are known; list route
     // files, scripts and configs in pathNot so they don't count as orphans.
-    //
-    // {
-    //   name: "no-orphans",
-    //   comment: "Files nobody imports are dead code.",
-    //   severity: "error",
-    //   from: { orphan: true, pathNot: ["^app/", "\\.d\\.ts$", "\\.(test|spec)\\.[jt]sx?$"] },
-    //   to: {},
-    // },
-    // {
-    //   name: "not-to-dev-dependency",
-    //   comment: "Production code may not import devDependencies.",
-    //   severity: "error",
-    //   from: { pathNot: "\\.(test|spec)\\.[jt]sx?$" },
-    //   to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] },
-    // },
+    // { name: "no-orphans", comment: "Files nobody imports are dead code.", severity: "error",
+    //   from: { orphan: true, pathNot: ["^app/", "\\.d\\.ts$", "\\.(test|spec)\\.[jt]sx?$"] }, to: {} },
+    // { name: "not-to-dev-dependency", comment: "Production code may not import devDependencies.", severity: "error",
+    //   from: { pathNot: "\\.(test|spec)\\.[jt]sx?$" }, to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] } },
   ],
   options: {
+    // Dependencies, build output and dot-folders (.skillz, .next, .git) are not the project's source.
+    exclude: { path: "(^|/)(node_modules|dist|build|out|coverage|\\.[^/]+)/" },
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },

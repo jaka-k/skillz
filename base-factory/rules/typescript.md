@@ -13,7 +13,7 @@ paths:
 - `typescript-eslint`, promises: every promise is awaited, returned or handled (`no-floating-promises`), no async function where a `void` callback is expected (`no-misused-promises`), and `await` only on promises (`await-thenable`).
 - `typescript-eslint`, conditions and imports: no conditions the types already decide (`no-unnecessary-condition`), `??` instead of `||` for defaults (`prefer-nullish-coalescing`), and type-only imports written as `import type` (`consistent-type-imports`).
 - `no-restricted-syntax` in `**/*.ts`: bans the `undefined` type (`TSUndefinedKeyword`) and optional properties (`TSPropertySignature[optional=true]`).
-- `dependency-cruiser`: code outside a package imports only its entry-point files, never its subfolders. No import cycles.
+- `dependency-cruiser` (`lint:deps`): code outside a module imports only its entry points, never its internals. The modules are listed in `package.json` under `skillz.modules`. No import cycles anywhere.
 
 ## Judgment
 

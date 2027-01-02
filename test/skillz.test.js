@@ -151,7 +151,7 @@ test("doctor reports every unfinished step and passes once they are done", () =>
     ".claude/skills/prove-it/PROOF.md": "# Proof\n",
     "tsconfig.json": '{ "extends": "./.skillz/tsconfig.json" } // comment\n',
     "eslint.config.mjs": 'import skillz from "./.skillz/eslint.mjs";\nexport default [...skillz];\n',
-    "package.json": JSON.stringify({ scripts: { lint: "eslint", typecheck: "tsc --noEmit" } }),
+    "package.json": JSON.stringify({ scripts: { lint: "eslint", typecheck: "tsc --noEmit", "lint:deps": "depcruise ." } }),
   });
   assert.ok(runDoctor(done).checks.every((c) => c.ok));
   assert.equal(formatReport(runDoctor(done)), "skillz setup complete.");
@@ -209,6 +209,7 @@ test("wireScripts adds only missing scripts and keeps the indent", () => {
   const text = readFileSync(path.join(root, "package.json"), "utf8");
   assert.equal(JSON.parse(text).scripts.lint, "next lint");
   assert.equal(JSON.parse(text).scripts.typecheck, "tsc --noEmit");
+  assert.equal(JSON.parse(text).scripts["lint:deps"], "depcruise . --config .skillz/dependency-cruiser.cjs");
   assert.match(text, /^\{\n {4}"scripts"/);
 });
 
@@ -218,4 +219,10 @@ test("wireStacks always leaves the judgment steps for setup-validation", () => {
   assert.ok(r.done.length >= 3);
   assert.ok(r.left.some((l) => /each rule bites/.test(l)));
   assert.ok(r.left.some((l) => /typescript-eslint/.test(l)));
+  assert.ok(r.left.some((l) => /dependency-cruiser/.test(l)));
+});
+
+test("doctor keeps lint:deps open until the script exists", () => {
+  const root = installed({ "package.json": JSON.stringify({ scripts: { lint: "eslint", typecheck: "tsc --noEmit" } }) });
+  assert.ok(runDoctor(root).checks.some((c) => !c.ok && /lint:deps/.test(c.label)));
 });

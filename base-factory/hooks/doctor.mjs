@@ -114,10 +114,10 @@ export function runDoctor(root) {
     } catch {
       scripts = {};
     }
-    const missing = ["lint", "typecheck"].filter((s) => !scripts[s]);
+    const missing = ["lint", "typecheck", "lint:deps"].filter((s) => !scripts[s]);
     add(
       !missing.length,
-      "package.json has lint and typecheck scripts",
+      "package.json has lint, typecheck and lint:deps scripts",
       `add ${missing.join(" and ")}`,
     );
   }
