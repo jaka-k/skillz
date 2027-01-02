@@ -68,21 +68,27 @@ export async function onStop({ root, session, stopHookActive }) {
   const state = load(file);
   const fp = fingerprint(root);
   const unchanged = fp !== null && fp === state.checked;
+  // A retry counts only when skillz blocked: stop_hook_active is also true when another Stop hook did.
+  const retry = stopHookActive && state.blocked === true;
 
   // Claude retried but changed nothing: the old report still stands.
-  if (unchanged && stopHookActive && state.report) return userReport(state.report);
+  if (unchanged && retry && state.report) {
+    save(file, { ...state, blocked: false });
+    return userReport(state.report);
+  }
   // Nothing changed since the last check: its result is known and was already reported.
   if (unchanged) return null;
   // The agent changed nothing this turn: whatever is on disk is the user's work in progress.
-  if (fp !== null && fp === state.turnStart && !stopHookActive) return null;
+  if (fp !== null && fp === state.turnStart && !retry) return null;
 
   const results = await runChecks(root);
   const failed = results.some((r) => r.status === "fail");
   const report = failed ? formatResults(results) : null;
-  save(file, { ...state, checked: fp, report });
+  const block = failed && !retry;
+  save(file, { ...state, checked: fp, report, blocked: block });
   if (!failed) return null;
 
-  if (!stopHookActive) {
+  if (block) {
     return {
       decision: "block",
       reason: `${report}\n\nFix these before you finish, then stop. Never weaken a rule or add a suppression to pass. If one can't be fixed, say why.`,
@@ -107,7 +113,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   if (process.argv.includes("--turn-start")) {
     const file = stateFile(root, input.session_id);
-    save(file, { ...load(file), turnStart: fingerprint(root) });
+    save(file, { ...load(file), turnStart: fingerprint(root), blocked: false });
     process.exit(0);
   }
 

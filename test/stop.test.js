@@ -116,3 +116,12 @@ test("outside a git repo every stop runs the checks", () => {
   assert.equal(p.stop().decision, "block");
   assert.equal(p.runs(), 1);
 });
+
+test("when another Stop hook caused the retry, the first skillz report still goes to Claude", () => {
+  const p = project();
+  p.turnStart();
+  p.write("a.txt");
+  const out = p.stop(true); // stop_hook_active, but skillz never blocked in this chain
+  assert.equal(out.decision, "block");
+  assert.match(out.reason, /breaks the rule/);
+});
