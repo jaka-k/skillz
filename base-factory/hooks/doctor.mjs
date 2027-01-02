@@ -89,7 +89,7 @@ export function runDoctor(root) {
     add(
       tsOk,
       "tsconfig.json extends .skillz/tsconfig.json",
-      "run /setup-validation (or reinstall with --with-setup-validation)",
+      "run /setup-validation (or reinstall with --with-setup)",
     );
 
     const eslintFile = ESLINT_CONFIGS.find((f) =>
