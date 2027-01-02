@@ -2,7 +2,7 @@
 // settings, and remember what was installed so a re-run updates safely.
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export const STATE_FILE = path.join(".claude", "skillz.json");
@@ -37,6 +37,7 @@ export function writeFiles(root, files) {
     const full = path.join(root, file.target);
     mkdirSync(path.dirname(full), { recursive: true });
     writeFileSync(full, file.content);
+    if (file.mode) chmodSync(full, file.mode);
   }
 }
 

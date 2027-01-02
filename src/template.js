@@ -68,7 +68,7 @@ export function planFiles({ stacks, servers, baseDir = BASE_DIR }) {
     }
   }
 
-  for (const hook of ["lint", "doctor"]) {
+  for (const hook of ["lint", "doctor", "check", "stop"]) {
     files.push({
       kind: "hook",
       group: hook,
@@ -76,6 +76,15 @@ export function planFiles({ stacks, servers, baseDir = BASE_DIR }) {
       content: readFileSync(path.join(baseDir, "hooks", `${hook}.mjs`), "utf8"),
     });
   }
+
+  // The git pre-commit hook. git only runs it when it is executable.
+  files.push({
+    kind: "githook",
+    group: "pre-commit",
+    target: path.join(".githooks", "pre-commit"),
+    content: readFileSync(path.join(baseDir, "githooks", "pre-commit"), "utf8"),
+    mode: 0o755,
+  });
 
   return files;
 }

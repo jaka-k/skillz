@@ -14,6 +14,7 @@ import { classify, installHooks, ignorePaths, loadState, saveState, writeFiles }
 import { hookSettings, listSkills, planFiles } from "../src/template.js";
 import { agentBrief } from "../src/brief.js";
 import { wireStacks } from "../src/wire.js";
+import { setHooksPath } from "../src/githooks.js";
 import { formatReport, runDoctor } from "../base-factory/hooks/doctor.mjs";
 
 const pkg = JSON.parse(readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
@@ -168,7 +169,8 @@ async function main() {
       ...(planned.some((f) => f.kind === "config")
         ? [`${pc.bold(planned.filter((f) => f.kind === "config").length)} tool configs  ${pc.dim("→ .skillz/")}`]
         : []),
-      `${pc.bold(2)} hooks  ${pc.dim(`lint, doctor → .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
+      `${pc.bold(4)} hooks  ${pc.dim(`lint, doctor, check, stop → .claude/hooks/, ${sharing === "personal" ? "settings.local.json" : "settings.json"}`)}`,
+      `${pc.bold(1)} git hook  ${pc.dim("pre-commit → .githooks/, core.hooksPath")}`,
       "",
       `${pc.green(`${count("new")} new`)}  ${pc.cyan(`${count("update")} updated`)}  ${pc.dim(`${count("unchanged")} unchanged`)}  ${modified.length ? pc.yellow(`${modified.length} changed locally`) : ""}`,
     ].join("\n"),
@@ -231,6 +233,14 @@ async function main() {
     if (hookResult.error) return pc.yellow(`Lint hook copied, settings left alone: ${hookResult.error}`);
     return hookResult.added ? `Hooks added to ${path.relative(root, hookResult.file)}` : "Hooks already wired";
   });
+  let githooks;
+  await step(opts, "Installing the pre-commit hook", async () => {
+    writeFiles(root, toWrite.filter((f) => f.kind === "githook"));
+    githooks = setHooksPath(root, { sharing });
+    return githooks.done.length ? `Pre-commit hook ready ${pc.dim(githooks.done.join(", "))}` : pc.yellow("Pre-commit hook copied, not switched on");
+  });
+  if (githooks.left.length) p.log.warn(`Pre-commit hook:\n${githooks.left.map((l) => "  " + l).join("\n")}`);
+
 
   if (sharing === "personal") {
     await step(opts, "Keeping it out of git", async () => {
