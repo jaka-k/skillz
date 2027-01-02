@@ -101,3 +101,23 @@ test("build output and dependencies are not checked", () => {
   };
   assert.deepEqual(cruise(files), []);
 });
+
+test("a * inside a folder name matches part of it; source folders named build/ are still checked", () => {
+  const files = {
+    "app/main.ts": 'import a from "../packages/ui-kit/lib/a";\nimport b from "../src/build/b";\nexport default [a, b];\n',
+    "packages/ui-kit/index.ts": "export const x = 1;\n",
+    "packages/ui-kit/lib/a.ts": "export default 1;\n",
+    "src/build/b.ts": "export default 1;\n",
+  };
+  assert.deepEqual(cruise(files, { modules: ["packages/ui-*"] }), [
+    "entry-points-only-from-outside: app/main.ts -> packages/ui-kit/lib/a.ts",
+  ]);
+});
+
+test("** in skillz.modules fails with a message that says what to write instead", () => {
+  const root = mkdtempSync(path.join(tmpdir(), "skillz-depcruise-"));
+  writeFileSync(path.join(root, "package.json"), JSON.stringify({ skillz: { modules: ["components/**"] } }));
+  const r = spawnSync("node", ["-e", `require(${JSON.stringify(CONFIG)})`], { cwd: root, encoding: "utf8" });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /skillz\.modules.*one \* per folder/);
+});
