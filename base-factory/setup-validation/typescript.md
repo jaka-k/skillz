@@ -45,11 +45,14 @@ Dev dependencies: `typescript`, `eslint`, `typescript-eslint`, `prettier`, `depe
 
 ## dependency-cruiser
 
-- Only for projects with packages: a folder where each child is a module with entry-point files at its root. Ask the user where that folder is. If there is none, skip dependency-cruiser and say so.
-- Set it in `package.json`: `"skillz": { "packagesRoot": "src/packages" }`. The skillz config reads it from there.
-- Add a script: `"lint:deps": "depcruise src --config .skillz/dependency-cruiser.cjs"`. Use the project's source folder in place of `src`.
+- Every TypeScript project gets it: import cycles fail everywhere. The script is `"lint:deps": "depcruise . --config .skillz/dependency-cruiser.cjs"`. It skips `node_modules`, build output and dot-folders.
+- **Modules:** ask the user which folders hold modules, and which files of a module are public. Propose from the tree. Write the answer in `package.json`, never in the `.skillz/` file:
+  - Flat packages folder (`src/packages/billing/index.ts`, implementation in subfolders): `"skillz": { "modules": ["src/packages/*"] }`. Every file at a package root is public.
+  - Component folders, as on the Node.js website (`components/Common/Button/index.tsx`, with its styles, story and tests next to it): `"skillz": { "modules": ["components/*/*"], "entryPoints": ["index"] }`. Only `index` is public; a component's own files import each other freely.
+  - Several layouts at once: list them all in `modules`. `*` is exactly one folder.
+  - The old `"packagesRoot": "src/packages"` still works and means `"modules": ["src/packages/*"]`.
 - If the project already has `.dependency-cruiser.*`, do not replace it. Compare its rules with the skillz ones and ask the user which to keep.
-- The lint hook does not run dependency-cruiser. It runs through the script, and later in pre-commit.
+- `check.mjs` runs `lint:deps` with the other checks: at the end of the agent's turn and in the pre-commit hook.
 
 ## Prove it bites
 
@@ -69,5 +72,6 @@ Break each rule once in a scratch `.ts` file, watch it fail, then delete the fil
 | `consistent-type-imports` | `import { Foo } from "./foo";` used only as a type | ESLint error (auto-fixable) |
 | no `undefined` | `type T = { a?: string; b: number \| undefined };` | two ESLint errors |
 | `.tsx` props | `type P = { className?: string };` in a `.tsx` file | no error |
-| dependency-cruiser | an import from another package's subfolder | `lint:deps` error |
+| dependency-cruiser, modules | an import of a module file that is not an entry point, from outside the module | `lint:deps` error |
+| dependency-cruiser, cycles | two files that import each other | `lint:deps` error |
 | `server-only` (Next.js) | a `"use client"` component importing a module that starts with `import "server-only"` | `next build` error |
