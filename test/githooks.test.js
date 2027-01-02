@@ -115,3 +115,29 @@ test("doctor reports a pre-commit hook that git won't run", () => {
   git(root, "config", "core.hooksPath", ".githooks");
   assert.ok(!open().some((l) => /pre-commit/.test(l)));
 });
+
+test("does not switch when .git/hooks has any other hook, such as git-lfs's pre-push", () => {
+  const root = repo();
+  writeFileSync(path.join(root, ".git", "hooks", "pre-push"), "#!/bin/sh\ngit lfs pre-push \"$@\"\n");
+  const r = setHooksPath(root, { sharing: "personal" });
+  assert.equal(hooksPath(root), "");
+  assert.match(r.left.join(), /pre-push/);
+});
+
+test("installing into a subfolder of a repo sets nothing and says why", () => {
+  const root = repo({ "pkg/package.json": "{}" });
+  const r = setHooksPath(path.join(root, "pkg"), { sharing: "team" });
+  assert.equal(hooksPath(root), "");
+  assert.match(r.left.join(), /subfolder/);
+  assert.equal(JSON.parse(readFileSync(path.join(root, "pkg", "package.json"), "utf8")).scripts, undefined);
+});
+
+test("doctor accepts another hook manager whose pre-commit calls check.mjs", () => {
+  const root = repo({
+    ".claude/skillz.json": JSON.stringify({ stacks: [], sharing: "team", pending: [] }),
+    ".githooks/pre-commit": "#!/bin/sh\n",
+    ".husky/pre-commit": "npx lint-staged\nnode .claude/hooks/check.mjs\n",
+  });
+  git(root, "config", "core.hooksPath", ".husky");
+  assert.ok(!runDoctor(root).checks.some((c) => !c.ok && /pre-commit/.test(c.label)));
+});
