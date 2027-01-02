@@ -28,6 +28,7 @@ Read `design-principles` and `project-goals` before deciding anything.
 - When unsure, add a checkpoint.
 - If an unplanned decision comes up during the flow, stop and ask.
 - When producing all of it without checkpoints, `review` also runs its blast-radius pass.
+- Before a long run while the user is away, run `autonomous` first. If its check fails, don't start the run.
 
 ## Triggers
 
