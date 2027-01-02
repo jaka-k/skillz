@@ -5,6 +5,7 @@
 // session instead of living only in the install output.
 // No dependencies: this file is copied into projects as is.
 
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -127,6 +128,15 @@ export function runDoctor(root) {
       !ignored.length,
       "Team install is not git-ignored",
       `remove ${ignored.join(" and ")} from .gitignore (the project's configs import .skillz/)`,
+    );
+  }
+
+  if (existsSync(path.join(root, ".githooks", "pre-commit"))) {
+    const hooksPath = spawnSync("git", ["config", "--get", "core.hooksPath"], { cwd: root, encoding: "utf8" });
+    add(
+      hooksPath.status === 0 && hooksPath.stdout.trim() === ".githooks",
+      "git runs the pre-commit hook (core.hooksPath is .githooks)",
+      "run git config core.hooksPath .githooks",
     );
   }
 
