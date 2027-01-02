@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Setup validation
 
-The installer copied my boilerplate configs into `.skillz/`. With `--with-setup-validation` it has already done the mechanical wiring (tsconfig `extends`, the ESLint import, scripts); check what it did and continue with the steps it left. They do nothing until the project's own configs point at them. Wire them in, one stack at a time.
+The installer copied my boilerplate configs into `.skillz/`. With `--with-setup` it has already done the mechanical wiring (tsconfig `extends`, the ESLint import, scripts); check what it did and continue with the steps it left. They do nothing until the project's own configs point at them. Wire them in, one stack at a time.
 
 ## Steps
 

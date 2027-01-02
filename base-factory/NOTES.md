@@ -75,7 +75,7 @@ Done in this round: promise, condition and type-import rules; setup-validation n
 ## Setup that can't be forgotten (built 2027-01-01)
 
 - `npx jaka-k/skillz doctor` and a SessionStart hook (`.claude/hooks/doctor.mjs --hook`) report what the install still needs: GOALS.md, PROOF.md, tsconfig `extends`, the ESLint import, `lint`/`typecheck` scripts, a team install that is git-ignored, and `setup-validation` while it is in `pending` in `.claude/skillz.json`. Why: in the first real install the brief told the agent to run setup-validation, the agent did the goals first and the tsconfig step was forgotten for hours.
-- `--with-setup-validation` does the mechanical wiring in the installer (tsconfig `extends`, ESLint import and spread, missing scripts). It never rewrites a tsconfig with comments and leaves unknown ESLint config shapes to the agent. Judgment stays in the skill: differing duplicates, the baseline, proving each rule bites.
+- `--with-setup` does the mechanical wiring in the installer (tsconfig `extends`, ESLint import and spread, missing scripts). It never rewrites a tsconfig with comments and leaves unknown ESLint config shapes to the agent. Judgment stays in the skill: differing duplicates, the baseline, proving each rule bites.
 - Next: a Kotlin/Go/Python version of the doctor checks once those stacks ship configs; doctor in CI (`npx jaka-k/skillz doctor` as a job).
 
 ## Commit skill (to build)

@@ -1,4 +1,4 @@
-// `--with-setup-validation`: the mechanical part of the setup-validation skill.
+// `--with-setup`: the mechanical part of the setup-validation skill.
 // It wires .skillz/ into the project's own configs where that is a safe text edit,
 // and reports everything it left for the agent (duplicates with different values,
 // files it can't edit safely, existing violations, proving each rule bites).

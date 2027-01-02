@@ -33,8 +33,7 @@ Options
       --team       commit the install with the repo (default)
       --dir <path> install into another directory
       --no-claude  don't offer to start Claude afterwards
-      --with-setup-validation
-                   also wire .skillz/ into tsconfig.json, the ESLint config and
+      --with-setup also wire .skillz/ into tsconfig.json, the ESLint config and
                    package.json scripts; the agent still checks duplicates,
                    existing violations and that each rule bites
   -h, --help       show this help
@@ -49,7 +48,7 @@ function parseArgs(argv) {
     else if (a === "--personal") opts.sharing = "personal";
     else if (a === "--team") opts.sharing = "team";
     else if (a === "--no-claude") opts.claude = false;
-    else if (a === "--with-setup-validation") opts.wire = true;
+    else if (a === "--with-setup") opts.wire = true;
     else if (a === "doctor" && i === 0) opts.command = "doctor";
     else if (a === "--dir") opts.dir = path.resolve(argv[++i] ?? ".");
     else if (a === "-h" || a === "--help") opts.help = true;
@@ -233,6 +232,7 @@ async function main() {
     if (hookResult.error) return pc.yellow(`Lint hook copied, settings left alone: ${hookResult.error}`);
     return hookResult.added ? `Hooks added to ${path.relative(root, hookResult.file)}` : "Hooks already wired";
   });
+
   let githooks;
   await step(opts, "Installing the pre-commit hook", async () => {
     writeFiles(root, toWrite.filter((f) => f.kind === "githook"));
@@ -240,7 +240,6 @@ async function main() {
     return githooks.done.length ? `Pre-commit hook ready ${pc.dim(githooks.done.join(", "))}` : pc.yellow("Pre-commit hook copied, not switched on");
   });
   if (githooks.left.length) p.log.warn(`Pre-commit hook:\n${githooks.left.map((l) => "  " + l).join("\n")}`);
-
 
   if (sharing === "personal") {
     await step(opts, "Keeping it out of git", async () => {
