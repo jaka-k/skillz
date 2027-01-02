@@ -104,14 +104,54 @@ test("go: gofmt passes when only vendor/ is unformatted; a missing golangci-lint
   assert.equal(again["go/golangci-lint"].note, undefined);
 });
 
-test("go: when installing golangci-lint fails, the check fails with the command to run by hand", async () => {
+test("go: a failed golangci-lint install is reported as not run, with the command, and not retried on the next run", async () => {
   const root = project({ "go.mod": "module x\n", "bin/gofmt": "#!/bin/sh\n" });
   executable(root, "bin/gofmt");
   goToolchain(root, { works: false });
+  const calls = path.join(root, "curl-calls");
+  writeFileSync(path.join(root, "bin/curl"), `#!/bin/sh\necho call >> "${calls}"\necho 'curl: (6) Could not resolve host' >&2\nexit 6\n`);
+  executable(root, "bin/curl");
+  const state = mkdtempSync(path.join(tmpdir(), "skillz-check-state-"));
+  process.env.SKILLZ_STATE_DIR = state;
+  try {
+    const r = byName(await withPath(path.join(root, "bin"), () => runChecks(root, { stacks: ["go"] })));
+    assert.equal(r["go/golangci-lint"].status, "skip");
+    assert.match(r["go/golangci-lint"].note, /Could not resolve host/);
+    assert.match(r["go/golangci-lint"].note, /curl -sSfL https:\/\/golangci-lint\.run\/install\.sh/);
+    await withPath(path.join(root, "bin"), () => runChecks(root, { stacks: ["go"] }));
+    assert.equal(readFileSync(calls, "utf8").trim().split("\n").length, 1, "install tried once");
+  } finally {
+    delete process.env.SKILLZ_STATE_DIR;
+  }
+});
+
+test("go: gofmt ignores vendor/ and node_modules/ at any depth", async () => {
+  const root = project({
+    "go.mod": "module x\n",
+    "bin/gofmt": "#!/bin/sh\nprintf 'tools/vendor/x.go\\nweb/node_modules/y.go\\n'\n",
+    "bin/golangci-lint": tool("0 issues"),
+  });
+  executable(root, "bin/gofmt", "bin/golangci-lint");
   const r = byName(await withPath(path.join(root, "bin"), () => runChecks(root, { stacks: ["go"] })));
-  assert.equal(r["go/golangci-lint"].status, "fail");
-  assert.match(r["go/golangci-lint"].output, /Could not resolve host/);
-  assert.match(r["go/golangci-lint"].output, /Install it by hand: curl -sSfL https:\/\/golangci-lint\.run\/install\.sh/);
+  assert.equal(r["go/gofmt"].status, "pass");
+});
+
+test("a check past the timeout fails with 'timed out', and the processes it started are killed", async () => {
+  const pidFile = path.join(mkdtempSync(path.join(tmpdir(), "skillz-pid-")), "pid");
+  const root = project({
+    ".claude/skillz.json": JSON.stringify({ stacks: [], checks: [{ name: "slow", command: `sleep 30 & echo $! > "${pidFile}"; wait` }] }),
+  });
+  process.env.SKILLZ_CHECK_TIMEOUT_MS = "500";
+  try {
+    const r = byName(await runChecks(root));
+    assert.equal(r["project/slow"].status, "fail");
+    assert.match(r["project/slow"].output, /timed out/);
+  } finally {
+    delete process.env.SKILLZ_CHECK_TIMEOUT_MS;
+  }
+  const pid = Number(readFileSync(pidFile, "utf8"));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.throws(() => process.kill(pid, 0), "the background sleep was killed");
 });
 
 test("python: uses ruff from .venv, runs import-linter only when it is configured", async () => {
