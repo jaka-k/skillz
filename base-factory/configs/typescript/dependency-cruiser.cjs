@@ -34,12 +34,16 @@ const MODULES = cfg.modules ?? (cfg.packagesRoot ? [`${cfg.packagesRoot}/*`] : [
 const ENTRY_POINTS = cfg.entryPoints ?? null;
 
 // --- derived patterns (no need to edit) -------------------------------------
-const escape = (s) => s.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** `*` matches within one folder name: `*` is any folder, `ui-*` any folder starting with ui-. */
 const globToRegex = (glob) =>
   glob
     .replace(/\/+$/, "")
     .split("/")
-    .map((seg) => (seg === "*" ? "[^/]+" : escape(seg)))
+    .map((seg) => {
+      if (seg.includes("**")) throw new Error(`skillz.modules: "${glob}" uses **; write one * per folder, such as components/*/*`);
+      return seg === "*" ? "[^/]+" : seg.split("*").map(escape).join("[^/]*");
+    })
     .join("/");
 
 /** Any module root. Group 1 is the root, for same-module checks (`$1`). */
@@ -106,8 +110,8 @@ module.exports = {
     //   from: { pathNot: "\\.(test|spec)\\.[jt]sx?$" }, to: { dependencyTypes: ["npm-dev"], dependencyTypesNot: ["type-only"] } },
   ],
   options: {
-    // Dependencies, build output and dot-folders (.skillz, .next, .git) are not the project's source.
-    exclude: { path: "(^|/)(node_modules|dist|build|out|coverage|\\.[^/]+)/" },
+    // Dependencies and dot-folders (.skillz, .next, .git) anywhere, build output at the root.
+    exclude: { path: "(^|/)(node_modules|\\.[^/]+)/|^(dist|build|out|coverage)/" },
     doNotFollow: { path: "node_modules" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
