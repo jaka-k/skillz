@@ -12,12 +12,16 @@
 
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const TIMEOUT_MS = 10 * 60_000;
+// Per check, well under the Stop hook's timeout (settings.json), so a slow check is
+// reported as a failure instead of the hook being killed without a report.
+const timeoutMs = () => Number(process.env.SKILLZ_CHECK_TIMEOUT_MS) || 8 * 60_000;
+const INSTALL_TIMEOUT_MS = 3 * 60_000;
+const INSTALL_RETRY_MS = 24 * 60 * 60_000;
 // golangci-lint is installed from its official binaries, pinned. Its docs advise against
 // `go install` (builds with whatever Go is local); bump the version here.
 export const GOLANGCI_VERSION = "v2.16.0";
@@ -83,6 +87,8 @@ function pythonTool(root, bin, args) {
   return { skip: `${bin} is not installed (not in .venv/, venv/ or on PATH)` };
 }
 
+const stateDir = () => process.env.SKILLZ_STATE_DIR || path.join(tmpdir(), "skillz");
+
 function goBinDir() {
   const r = spawnSync("go", ["env", "GOPATH"], { encoding: "utf8" });
   const gopath = r.status === 0 ? r.stdout.trim().split(path.delimiter)[0] : "";
@@ -100,10 +106,18 @@ function golangciLint() {
   const local = path.join(binDir, "golangci-lint");
   if (existsSync(local)) return { cmd: local, args, shown };
   const install = `curl -sSfL ${GOLANGCI_INSTALLER} | sh -s -- -b "${binDir}" ${GOLANGCI_VERSION}`;
-  const r = spawnSync("sh", ["-c", install], { encoding: "utf8", timeout: 5 * 60_000 });
+  // A failed install (no network, no curl) is not retried for a day: each try can take minutes.
+  const failedFile = path.join(stateDir(), `golangci-install-failed-${GOLANGCI_VERSION}.txt`);
+  const failed = existsSync(failedFile) ? readFileSync(failedFile, "utf8") : null;
+  if (failed !== null && Date.now() - statSync(failedFile).mtimeMs < INSTALL_RETRY_MS) {
+    return { skip: `golangci-lint is not installed; installing it failed earlier${failed ? `: ${failed}` : ""}. Install it by hand: ${install}` };
+  }
+  const r = spawnSync("sh", ["-c", install], { encoding: "utf8", timeout: INSTALL_TIMEOUT_MS });
   if (r.status !== 0 || !existsSync(local)) {
     const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
-    return { error: `golangci-lint is not installed, and installing it failed${out ? `:\n${out}` : "."}\nInstall it by hand: ${install}` };
+    mkdirSync(stateDir(), { recursive: true });
+    writeFileSync(failedFile, out);
+    return { skip: `golangci-lint is not installed, and installing it failed${out ? `: ${out}` : ""}. Install it by hand: ${install}` };
   }
   return { cmd: local, args, shown, note: `installed golangci-lint ${GOLANGCI_VERSION} into ${binDir}` };
 }
@@ -149,7 +163,7 @@ export const CHECKS = {
     {
       name: "gofmt",
       resolve: () => (onPath("gofmt") ? { cmd: "gofmt", args: ["-l", "."] } : { skip: "gofmt is not installed" }),
-      failOnOutput: (out) => out.split("\n").filter((l) => l.trim() && !l.startsWith("vendor/")),
+      failOnOutput: (out) => out.split("\n").filter((l) => l.trim() && !/(^|\/)(vendor|node_modules)\//.test(l)),
       fix: "Run gofmt -w on the listed files.",
     },
     {
@@ -214,8 +228,16 @@ function projectChecks(root) {
 function run(root, cmd, args) {
   return new Promise((resolve) => {
     let out = "";
-    const child = spawn(cmd, args, { cwd: root, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
-    const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT_MS);
+    // Its own process group, so a timeout also kills what it started (npm run → eslint, sh → sleep).
+    const child = spawn(cmd, args, { cwd: root, detached: true, env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "0" } });
+    const limit = timeoutMs();
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        child.kill("SIGKILL");
+      }
+    }, limit);
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
     child.on("error", (err) => {
@@ -224,7 +246,7 @@ function run(root, cmd, args) {
     });
     child.on("close", (status, signal) => {
       clearTimeout(timer);
-      resolve({ status: signal ? 124 : status, out: signal ? `${out}\ntimed out after ${TIMEOUT_MS / 60_000} minutes` : out });
+      resolve({ status: signal ? 124 : status, out: signal ? `${out}\ntimed out after ${Math.round(limit / 1000)} seconds` : out });
     });
   });
 }
@@ -258,8 +280,7 @@ export async function runChecks(root, { stacks = projectStacks(root) } = {}) {
 // Output longer than MAX_LINES goes whole into a log file outside the project; the report keeps the start.
 function writeLog(root, { stack, name }, output) {
   if (output.split("\n").length <= MAX_LINES) return undefined;
-  const base = process.env.SKILLZ_STATE_DIR || path.join(tmpdir(), "skillz");
-  const dir = path.join(base, `logs-${createHash("sha256").update(root).digest("hex").slice(0, 16)}`);
+  const dir = path.join(stateDir(), `logs-${createHash("sha256").update(root).digest("hex").slice(0, 16)}`);
   mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${stack}-${name}.log`.replace(/[^\w.-]+/g, "-"));
   writeFileSync(file, output + "\n");
